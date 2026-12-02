@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mortgage Payoff vs. Invest (After Tax)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="shared.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--s-pre:#2a78d6;--s-inv:#1baf7a;--s-home:#8a8f94;--bad-soft:#fbe9e7}
+@media (prefers-color-scheme: dark){:root{--s-pre:#3987e5;--s-inv:#199e70;--s-home:#9097a1;--bad-soft:#3a1f1d}}
+[hidden]{display:none!important}
+.errbox{border:1px solid var(--bad);border-radius:10px;padding:14px 16px;background:var(--surface);color:var(--bad);font-size:14px}
+.warn{border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:0 8px 8px 0;padding:10px 14px;background:var(--surface);color:var(--ink-2);font-size:13.5px;margin:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);grid-column:1/-1;min-height:28px}
+.chk input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.add{grid-column:1/-1;border:1px solid var(--line);background:transparent;color:var(--ink-2);border-radius:7px;height:36px;cursor:pointer;font:500 13px "Public Sans",system-ui,sans-serif}
+.add:hover{border-color:var(--accent);color:var(--ink)}
+.cmp td,.cmp th{white-space:nowrap}
+.cmp td.good{color:var(--good);font-weight:600}
+.verdict{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;font-size:14.5px;margin:0}
+.verdict.bad{border-left-color:var(--bad);background:var(--bad-soft)}
+.how li,.cav li{font-size:13.5px;color:var(--ink-2);margin:0 0 6px;max-width:84ch}
+.how ul,.cav ul{padding-left:18px;margin:8px 0 0}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.cfg table{width:auto;min-width:320px;margin:8px 0 14px}
+.cfg td,.cfg th{padding:4px 12px}
+.cfg h3{font-size:13px;margin:14px 0 0}
+.ck{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--ink-2)}
+.ck input{accent-color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Mortgage Payoff vs. Invest, After Tax</h1>
+    <p>Put extra cash toward the mortgage, or invest it? This compares both paths month by month after federal tax (2026 law), including what the mortgage interest deduction is really worth to you, which for many households is little or nothing.</p>
+  </header>
+  <div class="layout">
+    <aside aria-label="Inputs">
+      <fieldset>
+        <legend>Mortgage</legend>
+        <div class="f"><label for="loan0">Original loan amount</label><div class="in"><span>$</span><input id="loan0" type="number" inputmode="decimal" min="0" step="5000"></div></div>
+        <div class="f"><label for="bal">Current balance</label><div class="in"><span>$</span><input id="bal" type="number" inputmode="decimal" min="0" step="5000"></div></div>
+        <div class="f"><label for="rate">Interest rate</label><div class="in"><input id="rate" type="number" inputmode="decimal" min="0" max="25" step="0.125"><span>%</span></div></div>
+        <div class="f"><label for="termYrs">Original term</label><div class="in"><input id="termYrs" type="number" inputmode="numeric" min="1" max="40" step="1"><span>yrs</span></div></div>
+        <div class="f full"><label for="paidYrs">Years already paid</label><div class="in"><input id="paidYrs" type="number" inputmode="decimal" min="0" max="39" step="1"><span>yrs</span></div></div>
+        <p class="hint" id="pmtHint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Your taxes</legend>
+        <div class="f full"><label for="gross">Gross household income</label><div class="in"><span>$</span><input id="gross" type="number" inputmode="decimal" min="0" step="5000"></div></div>
+        <div class="seg" role="group" aria-label="Filing status">
+          <button type="button" id="bMFJ" aria-pressed="true">Married filing jointly</button>
+          <button type="button" id="bSGL" aria-pressed="false">Single</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="senior"><span id="seniorLbl">Both spouses 65 or older</span></label>
+        <div class="f"><label for="stateRate">State income tax rate</label><div class="in"><input id="stateRate" type="number" inputmode="decimal" min="0" max="15" step="0.25"><span>%</span></div></div>
+        <div class="f"><label for="propTax">Property tax / yr</label><div class="in"><span>$</span><input id="propTax" type="number" inputmode="decimal" min="0" step="500"></div></div>
+        <div class="f full"><label for="other">Other itemized deductions / yr (charity etc.)</label><div class="in"><span>$</span><input id="other" type="number" inputmode="decimal" min="0" step="500"></div></div>
+        <label class="chk"><input type="checkbox" id="useDeduction"><span>Count the mortgage interest deduction</span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Cash to deploy</legend>
+        <div class="f"><label for="extra">Extra per month</label><div class="in"><span>$</span><input id="extra" type="number" inputmode="decimal" min="0" step="100"></div></div>
+        <div class="f"><label for="lump">One-time lump sum</label><div class="in"><span>$</span><input id="lump" type="number" inputmode="decimal" min="0" step="1000"></div></div>
+        <p class="hint">Prepay path: both go to principal. Invest path: both are invested, today.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Investments</legend>
+        <div class="f"><label for="ret">Return, nominal / yr</label><div class="in"><input id="ret" type="number" inputmode="decimal" min="-10" max="30" step="0.25"><span>%</span></div></div>
+        <div class="f"><label for="divYield">Dividend yield</label><div class="in"><input id="divYield" type="number" inputmode="decimal" min="0" max="15" step="0.25"><span>%</span></div></div>
+        <div class="f full"><label for="acct">Account type</label><div class="in"><select id="acct"><option value="taxable">Taxable brokerage</option><option value="deferred">Tax-deferred (traditional IRA / 401(k))</option><option value="roth">Roth (tax-free)</option></select></div></div>
+        <label class="chk" id="tdRow"><input type="checkbox" id="tdDeduct"><span>Contributions are deductible (limits not modeled)</span></label>
+        <p class="hint">Annual effective return, including dividends. The dividend yield only matters for a taxable account.</p>
+      </fieldset>
+      <fieldset>
+        <legend>Home &amp; horizon</legend>
+        <div class="f"><label for="homeVal">Current home value</label><div class="in"><span>$</span><input id="homeVal" type="number" inputmode="decimal" min="0" step="10000"></div></div>
+        <div class="f"><label for="homeGrowth">Home price return / yr</label><div class="in"><input id="homeGrowth" type="number" inputmode="decimal" min="-10" max="15" step="0.25"><span>%</span></div></div>
+        <div class="f full"><label for="horizon">Horizon</label><div class="in"><input id="horizon" type="number" inputmode="numeric" min="1" max="50" step="1"><span>yrs</span></div></div>
+        <p class="hint" id="hzHint"></p>
+        <button type="button" class="add" id="hzAuto" hidden>Use the remaining term</button>
+      </fieldset>
+      <button type="button" class="reset" id="reset">Reset to defaults</button>
+    </aside>
+    <main aria-live="polite">
+      <div id="errs"></div>
+      <div id="content" style="display:flex;flex-direction:column;gap:20px">
+        <section class="stats" id="stats" aria-label="Summary"></section>
+        <p class="verdict" id="verdict"></p>
+        <p class="warn" id="warns" hidden></p>
+        <section class="panel">
+          <h2>Prepay vs. invest, side by side</h2>
+          <p class="sub" id="cmpSub"></p>
+          <div class="tbl"><table class="cmp" id="cmp"></table></div>
+        </section>
+        <section class="panel">
+          <h2>What the mortgage interest deduction is worth</h2>
+          <p class="sub" id="dedSub"></p>
+          <div class="tbl"><table class="cmp" id="ded"></table></div>
+        </section>
+        <section class="panel">
+          <h2>After-tax net worth</h2>
+          <p class="sub">Home value − mortgage balance + investments after the tax you would owe if you liquidated that year. Home value is the same on both paths, so it doesn't change the decision; it is only here for context. The two lines are usually close together, so the next chart shows the gap.</p>
+          <label class="ck"><input type="checkbox" id="showHome"> Show home value (context only)</label>
+          <div class="chart"><canvas id="c1" role="img" aria-label="Line chart of after-tax net worth for the prepay and invest paths"></canvas></div>
+        </section>
+        <section class="panel">
+          <h2>Prepay minus invest</h2>
+          <p class="sub">After-tax net worth of the prepay path minus the invest path. Above zero, paying down the mortgage is ahead.</p>
+          <div class="chart"><canvas id="c2" role="img" aria-label="Line chart of prepay minus invest after-tax net worth by year"></canvas></div>
+        </section>
+        <section class="panel">
+          <details id="tblWrap" open>
+            <summary>Year by year</summary>
+            <div class="tbl"><table id="tbl"></table></div>
+          </details>
+        </section>
+        <section class="panel how">
+          <h2>How it works</h2>
+          <ul>
+            <li><b>Payment.</b> The scheduled P&amp;I comes from your original loan, rate and term. Your current balance is used as entered, so if it is below the original schedule you are ahead and the loan ends sooner.</li>
+            <li><b>Prepay path.</b> Every month the scheduled P&amp;I plus your extra goes to the loan. Once it is paid off, that whole amount is invested. The lump sum goes to principal on day one.</li>
+            <li><b>Invest path.</b> The scheduled P&amp;I goes to the loan and the extra is invested each month. When the loan ends, the freed-up payment is invested too, so both paths always spend the same cash. The lump sum is invested on day one.</li>
+            <li><b>Compounding.</b> The mortgage accrues rate ÷ 12 a month (a 6.5% rate is 6.70% effective). The investment return is an annual effective rate, converted to a monthly rate, so 6.70% invested exactly offsets a 6.5% loan. The break-even is on the same annual effective basis.</li>
+            <li><b>Mortgage interest deduction.</b> Each year the page builds a federal return: itemized = deductible interest (first $750k of debt) + SALT (state tax + property tax, capped) + other deductions, against the standard deduction. The saving is the tax <i>without</i> the interest minus the tax <i>with</i> it, not interest × your bracket. The saving is added to the investment account at year end.</li>
+            <li><b>Taxable account.</b> Dividends are reinvested and taxed each year at 0/15/20% stacked on your income, plus 3.8% NIIT over the threshold and state tax. The tax comes out of the account and reduces cost basis the same way. At the horizon the unrealized gain is taxed as long-term gain, with NIIT and state tax. <b>Tax-deferred:</b> contributions lower taxable income (if you leave the box checked) and the whole balance is taxed at your ordinary bracket plus state rate at withdrawal. <b>Roth:</b> no tax.</li>
+            <li><b>Break-even</b> is the investment return at which the two paths end with the same after-tax net worth, found by bisection on the full model.</li>
+            <li><b>After-tax mortgage rate</b> = rate × (1 − first-year tax saving ÷ first-year interest) on the invest path, where you keep the loan the longest.</li>
+          </ul>
+        </section>
+        <section class="panel cav">
+          <h2>Read this before you decide</h2>
+          <ul>
+            <li><b>Prepaying is a guaranteed return.</b> Every dollar of principal earns the mortgage rate, risk-free. Investing earns more only if markets deliver it.</li>
+            <li><b>A constant return hides sequence risk.</b> Real markets are uneven. A bad stretch early, or just before the horizon, can change the winner. The break-even tells you how much return you need, not how likely it is.</li>
+            <li><b>Liquidity has value.</b> Money in the mortgage is hard to get back out (a HELOC or refinance costs money and needs approval). Money invested stays available for emergencies, job loss or opportunities.</li>
+            <li><b>Simplifications.</b> Income, property tax and every tax parameter are held flat at 2026 levels (nominal) for the whole horizon, with no inflation indexing, no raises, and no sunsets (the senior deduction ends after 2028 and the SALT cap falls back to $10,000 after 2029). State tax is a flat rate on federal AGI with no state-level deductions. Contribution limits for tax-deferred accounts, fees, and early-withdrawal rules are not modeled. Mortgage interest on debt above $750k is dropped each month in proportion. Investment taxes use the dividend yield you enter; no tax-loss harvesting.</li>
+          </ul>
+        </section>
+        <section class="panel cfg">
+          <details>
+            <summary>2026 tax parameters used</summary>
+            <div id="cfg"></div>
+          </details>
+        </section>
+        <p class="note">Estimates for planning, not tax advice. Check numbers with your CPA; your state's rules and your actual return will differ.</p>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+// MVI ENGINE START
+const MVI = (() => {
+  // ---- 2026 federal tax parameters: ONE config block (all dollar figures are 2026, held flat in every simulated year) ----
+  // Sources:
+  //  * IRS Rev. Proc. 2025-32 (https://www.irs.gov/pub/irs-drop/rp-25-32.pdf), sec. 4:
+  //      .01 rate tables  - Table 1 (married filing jointly) and Table 3 (unmarried individuals): bracket floors below
+  //      .03 capital gains - 0% up to $98,900 (MFJ) / $49,450 (single); 15% up to $613,700 (MFJ) / $545,500 (single); 20% above
+  //      .14 standard deduction - $32,200 MFJ, $16,100 single; additional for age 65+: $1,650 per person ($2,050 if unmarried)
+  //  * OBBBA (P.L. 119-21) sec. 70103 / IRC 224 senior deduction: $6,000 per person 65+, reduced by 6% of MAGI over $150,000 (MFJ) / $75,000 (single);
+  //      tax years 2025-2028 (see IRS newsroom "enhanced deduction for seniors"; IRS Pub. 6142). Available whether or not you itemize.
+  //  * OBBBA sec. 70120 / IRC 164(b)(7): SALT cap $40,400 for 2026 ($40,000 x 1.01), reduced by 30% of MAGI over $505,000, floor $10,000
+  //      (the Rev. Proc. does not list it; statutory figures, cross-checked against CRS RL32781 and IRS guidance).
+  //  * IRC 163(h)(3): mortgage interest deductible on up to $750,000 of acquisition debt (OBBBA made the limit permanent).
+  //  * IRC 1411: 3.8% net investment income tax over MAGI $250,000 (MFJ) / $200,000 (single) (statutory, not inflation-indexed).
+  const CONFIG = {
+    taxYear: 2026,
+    brackets: {   // [lower bound of taxable income, ordinary rate]
+      mfj:    [[0, .10], [24800, .12], [100800, .22], [211400, .24], [403550, .32], [512450, .35], [768700, .37]],
+      single: [[0, .10], [12400, .12], [50400, .22], [105700, .24], [201775, .32], [256225, .35], [640600, .37]],
+    },
+    stdDeduction: { mfj: 32200, single: 16100 },
+    ageAddOn: { mfj: 1650, single: 2050 },                     // per qualifying person
+    seniorBonus: { perPerson: 6000, phaseOutRate: .06, threshold: { mfj: 150000, single: 75000 } },
+    salt: { cap: 40400, threshold: 505000, phaseDownRate: .30, floor: 10000 },
+    acquisitionDebtLimit: 750000,
+    ltcg: { mfj: [98900, 613700], single: [49450, 545500], rates: [0, .15, .20] },
+    niit: { rate: .038, threshold: { mfj: 250000, single: 200000 } },
+  };
+
+  const pmt = (P, i, n) => i === 0 ? P / n : P * i / (1 - Math.pow(1 + i, -n));
+  const ordTax = (ti, br) => { let t = 0; for (let k = 0; k < br.length; k++) { const lo = br[k][0], hi = k + 1 < br.length ? br[k + 1][0] : Infinity; if (ti > lo) t += (Math.min(ti, hi) - lo) * br[k][1]; } return t; };
+  const margRate = (ti, br) => { let r = br[0][1]; for (const [lo, rt] of br) if (ti > lo) r = rt; return r; };
+
+  // One year's federal return. qd = qualified dividends / LTCG, contrib = above-the-line deduction (tax-deferred contributions), intDed = deductible mortgage interest.
+  function fed(inp, qd, contrib, intDed, cfg = CONFIG) {
+    const fs = inp.filing, agi = inp.gross - contrib + qd;
+    const stateTax = inp.stateRate * agi;
+    const saltCap = Math.max(cfg.salt.floor, cfg.salt.cap - cfg.salt.phaseDownRate * Math.max(0, agi - cfg.salt.threshold));
+    const salt = Math.min(stateTax + inp.propTax, saltCap);
+    const itemized = intDed + salt + inp.other;
+    const nAge = inp.senior ? (fs === "mfj" ? 2 : 1) : 0;
+    const std = cfg.stdDeduction[fs] + nAge * cfg.ageAddOn[fs];
+    const itemize = itemized > std, ded = Math.max(std, itemized);
+    const bonus = nAge ? Math.max(0, nAge * cfg.seniorBonus.perPerson - cfg.seniorBonus.phaseOutRate * Math.max(0, agi - cfg.seniorBonus.threshold[fs])) : 0;
+    const ti = Math.max(0, agi - ded - bonus), qdIn = Math.min(qd, ti), ord = ti - qdIn;
+    const [t0, t1] = cfg.ltcg[fs], [r0, r1, r2] = cfg.ltcg.rates;
+    const a0 = Math.max(0, Math.min(ord + qdIn, t0) - ord), a1 = Math.max(0, Math.min(ord + qdIn, t1) - Math.max(ord, t0)), a2 = qdIn - a0 - a1;
+    const niit = cfg.niit.rate * Math.min(qd, Math.max(0, agi - cfg.niit.threshold[fs]));
+    const tax = ordTax(ord, cfg.brackets[fs]) + a0 * r0 + a1 * r1 + a2 * r2 + niit;
+    return { tax, stateTax, saltCap, salt, itemized, std, itemize, ded, bonus, ti, ord, niit, agi, excess: Math.max(0, itemized - std) };
+  }
+
+  function schedule(inp, extraMonthly, lump) {   // mortgage only: payoff month + lifetime interest
+    const i = inp.rate / 12, pay = inp.pi + extraMonthly;
+    let bal = Math.max(0, inp.bal - lump), tInt = 0, m = 0;
+    if (bal <= 1e-9) return { months: 0, interest: 0 };
+    while (m < 1200) { m++; const it = bal * i; if (pay <= it + 1e-9 && it > 0) return { months: null, interest: null }; tInt += it; const p = Math.min(bal + it, pay); bal = bal + it - p; if (bal <= 1e-9) return { months: m, interest: tInt }; }
+    return { months: null, interest: null };
+  }
+
+  function simulate(inp, path, R, cfg = CONFIG) {
+    const H = inp.horizon, M = H * 12, i = inp.rate / 12, g = Math.pow(1 + R, 1 / 12) - 1, dy = Math.max(0, Math.min(inp.divYield, R));
+    const T = inp.pi + inp.extra, acct = inp.acct, base = fed(inp, 0, 0, 0, cfg);
+    const baseMarg = margRate(base.ti, cfg.brackets[inp.filing]) + inp.stateRate;
+    let bal = inp.bal, inv = 0, basis = 0, payoffM = null, hv = inp.homeVal, intTot = 0, saveTot = 0, yInt = 0, yDed = 0, yDiv = 0, yContrib = 0;
+    const deposit = x => { inv += x; basis += x; yContrib += x; };
+    const lumpToLoan = path === "A" ? Math.min(bal, inp.lump) : 0;
+    bal -= lumpToLoan; deposit(inp.lump - lumpToLoan);
+    if (bal <= 1e-9) { bal = 0; payoffM = 0; }
+    const liq = (qd, iDed) => {
+      if (acct === "roth") return 0;
+      if (acct === "deferred") return inv * baseMarg;
+      const gain = Math.max(0, inv - basis);
+      return fed(inp, qd + gain, 0, iDed, cfg).tax - fed(inp, qd, 0, iDed, cfg).tax + inp.stateRate * gain;
+    };
+    const rows = [{ year: 0, bal, inv, liq: liq(0, 0), hv, nw: hv - bal + inv - liq(0, 0), interest: 0, intDed: 0, intSave: 0, itemize: false, excess: 0, net: 0 }];
+    yContrib = 0;   // the lump-sum deposit above is counted in year 1's contributions
+    if (inp.lump - lumpToLoan > 0) yContrib = inp.lump - lumpToLoan;
+    for (let m = 1; m <= M; m++) {
+      const it = bal * i, frac = bal > 0 ? Math.min(1, cfg.acquisitionDebtLimit / bal) : 0;
+      yInt += it; yDed += it * frac;
+      const div = inv * dy / 12; yDiv += div; basis += div; inv *= 1 + g;                    // dividends reinvested pre-tax; tax settled at year end
+      const pay = Math.min(bal + it, path === "A" ? T : inp.pi);
+      bal = bal + it - pay; if (bal <= 1e-9) { bal = 0; if (payoffM === null) payoffM = m; }
+      deposit(T - pay);
+      if (m % 12 === 0) {
+        const qd = acct === "taxable" ? yDiv : 0, C = acct === "deferred" && inp.tdDeduct ? yContrib : 0, iDed = inp.useDeduction ? yDed : 0;
+        const full = fed(inp, qd, C, iDed, cfg), noI = fed(inp, qd, C, 0, cfg);
+        const intSave = noI.tax - full.tax, net = (base.tax - full.tax) - (full.stateTax - base.stateTax);
+        inv += net; basis += net; intTot += yInt; saveTot += intSave;
+        const l = liq(qd, iDed);
+        rows.push({ year: m / 12, bal, inv, liq: l, hv: hv * Math.pow(1 + inp.homeGrowth, m / 12), nw: hv * Math.pow(1 + inp.homeGrowth, m / 12) - bal + inv - l,
+          interest: yInt, intDed: iDed, intSave, itemize: full.itemize, excess: full.excess, net, std: full.std, itemized: full.itemized, salt: full.salt, divs: qd, ti: full.ti });
+        yInt = yDed = yDiv = yContrib = 0;
+      }
+    }
+    return { rows, payoffM, interest: intTot, saved: saveTot, final: rows[rows.length - 1] };
+  }
+
+  function prep(raw) {
+    const inp = { ...raw };
+    inp.pi = pmt(inp.loan0, inp.rate / 12, inp.termYrs * 12);
+    if (!(inp.horizon > 0)) inp.horizon = Math.max(1, Math.round(inp.termYrs - inp.paidYrs));
+    return inp;
+  }
+  const gapAt = (inp, R) => simulate(inp, "A", R).final.nw - simulate(inp, "B", R).final.nw;
+  function breakeven(inp, lo = 0, hi = 0.40) {          // bisection on the annual effective investment return; gap = prepay minus invest, decreasing in R
+    let flo = gapAt(inp, lo), fhi = gapAt(inp, hi);
+    if (flo <= 0) return { r: lo, bound: "low" };
+    if (fhi > 0) return { r: hi, bound: "high" };
+    for (let k = 0; k < 80 && hi - lo > 1e-10; k++) { const mid = (lo + hi) / 2; if (gapAt(inp, mid) > 0) lo = mid; else hi = mid; }
+    return { r: (lo + hi) / 2, bound: null };
+  }
+  function run(raw) {
+    const inp = prep(raw), R = inp.ret;
+    const A = simulate(inp, "A", R), B = simulate(inp, "B", R);
+    const sA = schedule(inp, inp.extra, inp.lump), sB = schedule(inp, 0, 0);
+    const be = breakeven(inp);
+    const b1 = B.rows[1], effRate = b1 && b1.interest > 0 ? inp.rate * (1 - b1.intSave / b1.interest) : inp.rate;
+    const effLife = B.interest > 0 ? inp.rate * (1 - B.saved / B.interest) : inp.rate;
+    return { inp, A, B, sA, sB, be, gap: A.final.nw - B.final.nw, effRate, effLife, mortEff: Math.pow(1 + inp.rate / 12, 12) - 1 };
+  }
+  return { CONFIG, pmt, fed, simulate, schedule, prep, breakeven, run, gapAt, ordTax, margRate };
+})();
+// MVI ENGINE END
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const usd = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const usd2 = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usdK = v => Math.abs(v) >= 1e6 ? (v < 0 ? "−" : "") + "$" + +(Math.abs(v) / 1e6).toFixed(2) + "M" : Math.abs(v) >= 1000 ? (v < 0 ? "−" : "") + "$" + +(Math.abs(v) / 1000).toFixed(0) + "k" : "$" + Math.round(v);
+const pct = (v, d = 2) => (v * 100).toFixed(d) + "%";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const START = (() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() + 1 }; })();   // month 1 = next calendar month
+function label(m) { const i = START.m - 1 + m; return MON[i % 12] + " " + (START.y + Math.floor(i / 12)); }
+const dur = n => { const y = Math.floor(n / 12), m = n % 12; return (y ? y + " yr" + (y > 1 ? "s" : "") : "") + (y && m ? " " : "") + (m || !y ? m + " mo" : ""); };
+const KEY = "calc-mortgage-vs-invest";
+const DEFAULTS = { loan0: 400000, bal: 320000, rate: 6.5, termYrs: 30, paidYrs: 6, gross: 250000, filing: "mfj", senior: false, stateRate: 0, propTax: 9000, other: 5000, useDeduction: true,
+  extra: 1000, lump: 0, ret: 7, divYield: 1.5, acct: "taxable", tdDeduct: true, homeVal: 500000, homeGrowth: 3.5, horizon: 24, hAuto: true, showHome: false };
+const NUM = ["loan0", "bal", "rate", "termYrs", "paidYrs", "gross", "stateRate", "propTax", "other", "extra", "lump", "ret", "divYield", "homeVal", "homeGrowth", "horizon"], CHK = ["senior", "useDeduction", "tdDeduct", "showHome"];
+let S = { ...DEFAULTS };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) S = { ...S, ...s }; } catch (e) {}
+function setInputs() {
+  NUM.forEach(k => $(k).value = S[k]); CHK.forEach(k => $(k).checked = !!S[k]); $("acct").value = S.acct;
+  $("bMFJ").setAttribute("aria-pressed", S.filing === "mfj"); $("bSGL").setAttribute("aria-pressed", S.filing !== "mfj");
+  $("seniorLbl").textContent = S.filing === "mfj" ? "Both spouses 65 or older" : "65 or older";
+  $("tdRow").hidden = S.acct !== "deferred";
+}
+function read() { NUM.forEach(k => S[k] = parseFloat($(k).value)); CHK.forEach(k => S[k] = $(k).checked); S.acct = $("acct").value; }
+NUM.forEach(k => $(k).addEventListener("input", () => {
+  read();
+  if (k === "horizon") S.hAuto = false;
+  if ((k === "termYrs" || k === "paidYrs") && S.hAuto && S.termYrs > S.paidYrs) { S.horizon = Math.max(1, Math.round(S.termYrs - S.paidYrs)); $("horizon").value = S.horizon; }
+  render();
+}));
+CHK.forEach(k => $(k).addEventListener("change", () => { read(); render(); }));
+$("acct").addEventListener("change", () => { read(); setInputs(); render(); });
+$("bMFJ").onclick = () => { S.filing = "mfj"; setInputs(); render(); };
+$("bSGL").onclick = () => { S.filing = "single"; setInputs(); render(); };
+$("hzAuto").onclick = () => { S.hAuto = true; S.horizon = Math.max(1, Math.round(S.termYrs - S.paidYrs)); setInputs(); render(); };
+$("reset").onclick = () => { S = { ...DEFAULTS }; setInputs(); render(); };
+function opts() {
+  return { loan0: S.loan0, bal: S.bal, rate: S.rate / 100, termYrs: S.termYrs, paidYrs: S.paidYrs, gross: S.gross, filing: S.filing, senior: S.senior, stateRate: (S.stateRate || 0) / 100, propTax: S.propTax || 0, other: S.other || 0,
+    extra: S.extra || 0, lump: S.lump || 0, ret: S.ret / 100, divYield: (S.divYield || 0) / 100, acct: S.acct, tdDeduct: S.tdDeduct, homeVal: S.homeVal, homeGrowth: S.homeGrowth / 100, horizon: Math.round(S.horizon), useDeduction: S.useDeduction };
+}
+const stat = (k, v, d) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span></div>`;
+let c1, c2;
+function render() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  const errs = [], o = opts();
+  if (!(o.loan0 > 0) || !(o.bal > 0)) errs.push("Enter an original loan amount and a current balance above $0.");
+  if (!(o.rate >= 0 && o.rate <= 0.25)) errs.push("Enter an interest rate between 0% and 25%.");
+  if (!(o.termYrs >= 1 && o.termYrs <= 40)) errs.push("The original term should be 1 to 40 years.");
+  if (!(o.paidYrs >= 0 && o.paidYrs < o.termYrs)) errs.push("Years already paid must be 0 or more and less than the term.");
+  if (!(o.gross > 0)) errs.push("Enter your gross household income.");
+  if (!(S.stateRate >= 0 && S.stateRate <= 15) || !(o.propTax >= 0) || !(o.other >= 0)) errs.push("State rate must be 0–15%; property tax and other deductions can't be negative.");
+  if (!(o.extra >= 0) || !(o.lump >= 0)) errs.push("Extra cash and the lump sum can't be negative.");
+  if (!(S.ret >= -10 && S.ret <= 30) || !(S.divYield >= 0 && S.divYield <= 15)) errs.push("Investment return should be −10% to 30% and the dividend yield 0% to 15%.");
+  if (!(o.homeVal > 0) || !(S.homeGrowth >= -10 && S.homeGrowth <= 15)) errs.push("Enter a home value above $0 and a price return between −10% and 15%.");
+  if (!(o.horizon >= 1 && o.horizon <= 50)) errs.push("The horizon should be 1 to 50 years.");
+  if (errs.length) { $("errs").innerHTML = `<div class="errbox" role="alert">${errs.join(" ")}</div>`; $("content").hidden = true; return; }
+  $("errs").innerHTML = ""; $("content").hidden = false;
+  const r = MVI.run(o), p = r.inp, A = r.A, B = r.B, rem = Math.max(1, Math.round(o.termYrs - o.paidYrs)), i = o.rate / 12;
+  // hints
+  let sb = o.loan0; for (let m = 0; m < Math.round(o.paidYrs * 12); m++) sb = sb * (1 + i) - p.pi;
+  $("pmtHint").innerHTML = `Scheduled P&amp;I: <b>${usd2(p.pi)}</b>/mo. After ${o.paidYrs} years the original schedule leaves about ${usd(sb)}; ` + (o.bal < sb - 1 ? `your balance is ${usd(sb - o.bal)} lower, so you are ahead of schedule.` : o.bal > sb + 1 ? `your balance is ${usd(o.bal - sb)} higher than that.` : "that matches your balance.");
+  $("hzHint").textContent = `Remaining term: ${rem} years.` + (S.hAuto ? " Horizon follows it until you change it." : "");
+  $("hzAuto").hidden = S.hAuto;
+  const warns = [];
+  if (r.sB.months == null) warns.push("The scheduled payment doesn't cover the monthly interest on this balance, so the loan on the invest path is never paid off.");
+  if (o.bal > o.loan0) warns.push("The current balance is above the original loan amount.");
+  if (!S.hAuto && o.horizon < rem) warns.push(`The horizon (${o.horizon} yrs) is shorter than the remaining term (${rem}); any balance left on the loan at the horizon is subtracted from net worth.`);
+  $("warns").hidden = !warns.length; $("warns").innerHTML = warns.join(" ");
+  const H = o.horizon, A1 = A.rows[1], B1 = B.rows[1], gap = r.gap, win = gap >= 0;
+  const beTxt = r.be.bound === "low" ? "none" : r.be.bound === "high" ? ">" + pct(r.be.r, 0) : pct(r.be.r);
+  const payTxt = (m, s) => m == null ? "never" : m === 0 ? "today" : label(m);
+  const payoffA = r.sA.months, payoffB = r.sB.months;
+  $("stats").innerHTML = [
+    stat(win ? "Prepay wins by" : "Investing wins by", usd(Math.abs(gap)), `after-tax net worth in ${H} years`),
+    stat("Break-even return", beTxt, r.be.bound ? (r.be.bound === "low" ? "prepay wins at any return ≥ 0%" : "invest wins only above this") : `you assumed ${pct(o.ret)} · mortgage is ${pct(r.mortEff)} effective`),
+    stat("After-tax mortgage rate", pct(r.effRate), `${pct(o.rate)} nominal · year 1, invest path`),
+    stat("Mortgage payoff", `${payTxt(payoffA)} / ${payTxt(payoffB)}`, `prepay / invest${payoffA != null && payoffB != null ? " · " + dur(payoffB - payoffA) + " sooner" : ""}`),
+  ].join("");
+  const ordRate = MVI.margRate(MVI.fed(p, 0, 0, 0).ti, MVI.CONFIG.brackets[p.filing]);
+  const naive = B1.interest * ordRate, dedTxt = !o.useDeduction ? `The mortgage interest deduction is switched off.` :
+    B1.itemize ? `Year 1, invest path: itemizing beats the standard deduction by <b>${usd(B1.excess)}</b>, which saves <b>${usd(B1.intSave)}</b> of tax. Multiplying the ${usd(B1.interest)} of interest by your ${(ordRate * 100).toFixed(0)}% bracket would claim ${usd(naive)}, which overstates it.` :
+    `Year 1: your itemized deductions (${usd(B1.itemized)}) don't beat the standard deduction (${usd(B1.std)}), so the mortgage interest saves <b>no tax</b>. Multiplying ${usd(B1.interest)} by your ${(ordRate * 100).toFixed(0)}% bracket would claim ${usd(naive)} that you would never see.`;
+  const bePhrase = r.be.bound ? "" : win ? ` Investing would have to average ${pct(r.be.r)} a year (you assumed ${pct(o.ret)}) to catch up.` : ` Prepaying only wins if the investment return averages below ${pct(r.be.r)}.`;
+  $("verdict").className = "verdict" + (win ? "" : " bad");
+  $("verdict").innerHTML = (win ? `Paying down the mortgage comes out <b>${usd(gap)}</b> ahead` : `Investing comes out <b>${usd(-gap)}</b> ahead`) + ` after tax over ${H} years, if the ${pct(o.ret)} return is earned every year in a ${({ taxable: "taxable", deferred: "tax-deferred", roth: "Roth" })[o.acct]} account.${bePhrase} ${dedTxt}`;
+  $("cmpSub").textContent = `Extra ${usd(o.extra)}/mo` + (o.lump > 0 ? ` and ${usd(o.lump)} today` : "") + ` · both paths spend ${usd2(p.pi + o.extra)} a month on the mortgage plus investing.`;
+  const row = (k, a, b, f, d) => `<tr><td>${k}</td><td>${f(a)}</td><td>${f(b)}</td><td${d ? ' class="good"' : ""}>${d || ""}</td></tr>`;
+  const lifeA = r.sA.interest, lifeB = r.sB.interest;
+  $("cmp").innerHTML = `<thead><tr><th></th><th>A · Prepay</th><th>B · Invest</th><th>Prepay − Invest</th></tr></thead><tbody>` +
+    row("Mortgage payoff date", payoffA, payoffB, m => payTxt(m), payoffA != null && payoffB != null ? dur(payoffB - payoffA) + " sooner" : "") +
+    row("Total mortgage interest (to payoff)", lifeA, lifeB, v => v == null ? "—" : usd(v), lifeA != null && lifeB != null ? usd(lifeB - lifeA) + " less" : "") +
+    row("Mortgage tax deduction saving (" + H + " yrs)", A.saved, B.saved, usd, "") +
+    row("Mortgage balance at horizon", A.final.bal, B.final.bal, usd, "") +
+    row("Investments at horizon", A.final.inv, B.final.inv, usd, "") +
+    row("Tax if liquidated at horizon", A.final.liq, B.final.liq, usd, "") +
+    row("Investments after liquidation tax", A.final.inv - A.final.liq, B.final.inv - B.final.liq, usd, "") +
+    row("Home value (identical)", A.final.hv, B.final.hv, usd, "context only") +
+    `<tr class="mark"><td>After-tax net worth</td><td>${usd(A.final.nw)}</td><td>${usd(B.final.nw)}</td><td>${usd(gap)}</td></tr></tbody>`;
+  $("dedSub").textContent = `Year 1 on each path, ${S.filing === "mfj" ? "married filing jointly" : "single"}, 2026 law. Interest only helps if your itemized deductions beat the standard deduction, and then only the excess is worth anything.`;
+  const drow = (k, f, a, b) => `<tr><td>${k}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`;
+  const cnt = x => x.intDed;
+  $("ded").innerHTML = `<thead><tr><th>Year 1</th><th>A · Prepay</th><th>B · Invest</th></tr></thead><tbody>` +
+    drow("Mortgage interest paid", usd, A1.interest, B1.interest) +
+    drow("Interest counted (first $750k of debt)", usd, cnt(A1), cnt(B1)) +
+    drow("SALT counted (capped)", usd, A1.salt, B1.salt) +
+    drow("Other itemized deductions", usd, o.other, o.other) +
+    drow("Total itemized", usd, A1.itemized, B1.itemized) +
+    drow("Standard deduction" + (o.senior ? " (with 65+ add-on)" : ""), usd, A1.std, B1.std) +
+    drow("Itemized above standard", usd, A1.excess, B1.excess) +
+    drow("Itemize?", x => x.itemize ? "Yes" : "No — standard", A1, B1) +
+    `<tr class="mark"><td>Federal tax saved by the interest</td><td>${usd(A1.intSave)}</td><td>${usd(B1.intSave)}</td></tr></tbody>`;
+  draw(r, o);
+  table(r, o);
+  cfgPanel();
+}
+const vzero = { id: "vzero", afterDatasetsDraw(ch) { const y = ch.scales.y.getPixelForValue(0), { left, right, top, bottom } = ch.chartArea; if (y < top || y > bottom) return; const c = ch.ctx; c.save(); c.strokeStyle = css("--ink-2"); c.lineWidth = 1; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(left, y); c.lineTo(right, y); c.stroke(); c.restore(); } };
+const FF = '"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+function draw(r, o) {
+  if (typeof Chart === "undefined") return;
+  const labels = r.A.rows.map(x => x.year === 0 ? "Now" : "Yr " + x.year), line = css("--line"), muted = css("--muted"), ink2 = css("--ink-2");
+  const base = (fmt) => ({ responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { position: "top", align: "start", labels: { color: ink2, boxWidth: 12, boxHeight: 12, font: { family: FF, size: 12.5 } } },
+      tooltip: { backgroundColor: css("--surface"), titleColor: css("--ink"), bodyColor: ink2, borderColor: line, borderWidth: 1, padding: 10, callbacks: { label: c => ` ${c.dataset.label}: ${usd(c.parsed.y)}` } } },
+    scales: { x: { grid: { display: false }, border: { color: line }, ticks: { color: muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
+      y: { grid: { color: line }, border: { display: false }, ticks: { color: muted, callback: v => usdK(v), maxTicksLimit: 6 } } } });
+  const ds = (l, d, c, extra) => ({ label: l, data: d, borderColor: c, backgroundColor: c, borderWidth: 2.25, pointRadius: 0, ...extra });
+  const d1 = [ds("A · Prepay", r.A.rows.map(x => x.nw), css("--s-pre")), ds("B · Invest", r.B.rows.map(x => x.nw), css("--s-inv"))];
+  if (S.showHome) d1.push(ds("Home value (same on both)", r.A.rows.map(x => x.hv), css("--s-home"), { borderDash: [5, 4], borderWidth: 1.5 }));
+  const gaps = r.A.rows.map((x, k) => x.nw - r.B.rows[k].nw);
+  if (c1) c1.destroy(); if (c2) c2.destroy();
+  c1 = new Chart($("c1"), { type: "line", data: { labels, datasets: d1 }, options: base() });
+  c2 = new Chart($("c2"), { type: "line", data: { labels, datasets: [ds("Prepay − Invest", gaps, css("--s-pre"))] }, options: base(), plugins: [vzero] });
+}
+function table(r, o) {
+  const a = r.A.rows, b = r.B.rows;
+  $("tbl").innerHTML = `<thead><tr><th>Year</th><th>Home value</th><th>A mortgage</th><th>A investments (after tax)</th><th>A net worth</th><th>A tax saved</th><th>B mortgage</th><th>B investments (after tax)</th><th>B net worth</th><th>B tax saved</th><th>Prepay − Invest</th></tr></thead><tbody>` +
+    a.map((x, k) => { const y = b[k]; return `<tr><td>${x.year}</td><td>${usd(x.hv)}</td><td>${usd(x.bal)}</td><td>${usd(x.inv - x.liq)}</td><td>${usd(x.nw)}</td><td>${k ? usd(x.intSave) : "—"}</td>` +
+      `<td>${usd(y.bal)}</td><td>${usd(y.inv - y.liq)}</td><td>${usd(y.nw)}</td><td>${k ? usd(y.intSave) : "—"}</td><td>${usd(x.nw - y.nw)}</td></tr>`; }).join("") +
+    `</tbody>`;
+}
+function cfgPanel() {
+  const C = MVI.CONFIG, br = f => `<table><thead><tr><th>Taxable income over</th><th>Rate</th></tr></thead><tbody>${C.brackets[f].map(([lo, rt]) => `<tr><td>${usd(lo)}</td><td>${(rt * 100).toFixed(0)}%</td></tr>`).join("")}</tbody></table>`;
+  $("cfg").innerHTML = `<p class="note">All values are ${C.taxYear} and are held flat in every simulated year. They live in one config block at the top of this page's script.</p>` +
+    `<h3>Ordinary brackets, married filing jointly</h3>${br("mfj")}<h3>Ordinary brackets, single</h3>${br("single")}` +
+    `<h3>Deductions</h3><table><tbody><tr><td>Standard deduction (MFJ / single)</td><td>${usd(C.stdDeduction.mfj)} / ${usd(C.stdDeduction.single)}</td></tr>` +
+    `<tr><td>Age 65+ add-on (per spouse MFJ / single)</td><td>${usd(C.ageAddOn.mfj)} / ${usd(C.ageAddOn.single)}</td></tr>` +
+    `<tr><td>Senior deduction (OBBBA), per person 65+</td><td>${usd(C.seniorBonus.perPerson)}, −${(C.seniorBonus.phaseOutRate * 100).toFixed(0)}% of MAGI over ${usd(C.seniorBonus.threshold.mfj)} / ${usd(C.seniorBonus.threshold.single)}</td></tr>` +
+    `<tr><td>SALT cap</td><td>${usd(C.salt.cap)}, −${(C.salt.phaseDownRate * 100).toFixed(0)}% of MAGI over ${usd(C.salt.threshold)}, floor ${usd(C.salt.floor)}</td></tr>` +
+    `<tr><td>Mortgage interest, acquisition debt limit</td><td>${usd(C.acquisitionDebtLimit)}</td></tr></tbody></table>` +
+    `<h3>Investment income</h3><table><tbody><tr><td>0% / 15% / 20% rate ends at (MFJ)</td><td>${usd(C.ltcg.mfj[0])} / ${usd(C.ltcg.mfj[1])}</td></tr>` +
+    `<tr><td>0% / 15% / 20% rate ends at (single)</td><td>${usd(C.ltcg.single[0])} / ${usd(C.ltcg.single[1])}</td></tr>` +
+    `<tr><td>Net investment income tax</td><td>${(C.niit.rate * 100).toFixed(1)}% over MAGI ${usd(C.niit.threshold.mfj)} (MFJ) / ${usd(C.niit.threshold.single)} (single)</td></tr></tbody></table>` +
+    `<p class="note">Sources: IRS Rev. Proc. 2025-32 (brackets, standard deduction, 65+ add-on, capital gains thresholds); P.L. 119-21 (OBBBA) for the senior deduction and SALT cap; IRC §163(h)(3) and §1411.</p>`;
+}
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+setInputs(); render();
+</script>
+</body>
+</html>
