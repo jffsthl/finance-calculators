@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Nasdaq FIA vs. 60/40 Backtest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="shared.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+[hidden]{display:none!important}
+.errbox{border:1px solid var(--bad);border-radius:10px;padding:14px 16px;background:var(--surface);color:var(--bad);font-size:14px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);grid-column:1/-1;min-height:28px}
+.chk input{accent-color:var(--accent);width:16px;height:16px;flex:none}
+.seg.wrap2{flex-wrap:wrap}
+.seg.wrap2 button{flex:1 1 45%;border-bottom:1px solid var(--line)}
+.lead{margin:0;border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;font-size:14.5px}
+.warn{border:1px solid var(--line);border-left:3px solid var(--s3);border-radius:0 8px 8px 0;padding:10px 14px;background:var(--surface);color:var(--ink-2);font-size:13.5px;margin:0}
+.cmp td,.cmp th{white-space:nowrap}
+.cmp tr.hi td{font-weight:600;background:var(--accent-soft)}
+.cmp td.neg{color:var(--bad)}
+.cmp td.pos{color:var(--good)}
+.how li,.cav li{font-size:13.5px;color:var(--ink-2);margin:0 0 6px;max-width:84ch}
+.how ul,.cav ul{padding-left:18px;margin:8px 0 0}
+.how h3{font-size:14px;margin:14px 0 4px}
+.disc{border:1px solid var(--line);border-radius:10px;padding:12px 16px;font-size:12.5px;color:var(--muted);margin:0}
+.sumbad{color:var(--bad);font-weight:600}
+.pill{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:middle}
+.chart.sm{height:260px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Nasdaq FIA vs. 60/40 Backtest</h1>
+    <p>Does swapping bonds for a Nasdaq-100 fixed indexed annuity (0% floor, capped annual credit) beat a plain 60/40, or a simpler stock/bond mix with the same volatility? Monthly backtest since 1986, rebalanced every January, with the cap rule and allocation of your choice.</p>
+  </header>
+  <div class="layout">
+    <aside aria-label="Inputs">
+      <fieldset>
+        <legend>Window</legend>
+        <div class="seg" role="group" aria-label="Backtest window">
+          <button type="button" id="w1986" aria-pressed="true">1986–</button>
+          <button type="button" id="w1995" aria-pressed="false">1995–</button>
+          <button type="button" id="w1972" aria-pressed="false">1972– proxy</button>
+        </div>
+        <p class="hint" id="winHint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Allocation</legend>
+        <div class="seg wrap2" role="group" aria-label="Preset mixes" id="presets">
+          <button type="button" data-w="60,0,0,40">60/40</button>
+          <button type="button" data-w="50,10,40,0">50/10/40 FIA</button>
+          <button type="button" data-w="50,10,20,20">50/10/20/20</button>
+          <button type="button" data-w="60,0,20,20">60/20/20</button>
+        </div>
+        <div class="f"><label for="wS">S&amp;P 500</label><div class="in"><input id="wS" type="number" inputmode="decimal" min="0" max="100" step="5"><span>%</span></div></div>
+        <div class="f"><label for="wT">T-bills</label><div class="in"><input id="wT" type="number" inputmode="decimal" min="0" max="100" step="5"><span>%</span></div></div>
+        <div class="f"><label for="wF">Nasdaq FIA</label><div class="in"><input id="wF" type="number" inputmode="decimal" min="0" max="100" step="5"><span>%</span></div></div>
+        <div class="f"><label for="wB">US Agg bonds</label><div class="in"><input id="wB" type="number" inputmode="decimal" min="0" max="100" step="5"><span>%</span></div></div>
+        <p class="hint" id="sumHint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>FIA crediting</legend>
+        <div class="seg" role="group" aria-label="Cap rule">
+          <button type="button" id="mFlat" aria-pressed="true">Flat cap</button>
+          <button type="button" id="mCorp" aria-pressed="false">Calibrated cap</button>
+        </div>
+        <div class="f full" id="capBox"><label for="cap">Annual cap</label><div class="in"><input id="cap" type="number" inputmode="decimal" min="4" max="15" step="0.5"><span>%</span></div></div>
+        <div class="f full" id="spreadBox" hidden><label for="spread">Insurer spread below the A-corporate yield</label><div class="in"><input id="spread" type="number" inputmode="decimal" min="-3" max="6" step="0.01"><span>%</span></div></div>
+        <p class="hint" id="capHint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>Withdrawals</legend>
+        <label class="chk"><input type="checkbox" id="wd"> Test 30-year retirements</label>
+        <div class="f" id="w0Box"><label for="w0">Starting balance</label><div class="in"><span>$</span><input id="w0" type="number" inputmode="decimal" min="1" step="50000"></div></div>
+        <div class="f" id="rateBox"><label for="rate">Withdrawal rate</label><div class="in"><input id="rate" type="number" inputmode="decimal" min="0" max="15" step="0.25"><span>%</span></div></div>
+        <p class="hint" id="wdHint"></p>
+      </fieldset>
+      <button type="button" class="reset" id="reset">Reset to defaults</button>
+    </aside>
+    <main aria-live="polite">
+      <div id="errs"></div>
+      <div id="content" hidden style="display:flex;flex-direction:column;gap:20px">
+        <p class="warn" id="proxyWarn" hidden><b>Proxy window.</b> Before 1986 there is no Nasdaq-100, so this window credits the FIA on the Nasdaq Composite price index throughout. Indexed annuities like this one didn't exist before the mid-1990s, so treat 1972–1995 as a what-if.</p>
+        <section class="stats" id="stats" aria-label="Summary"></section>
+        <p class="lead" id="lead"></p>
+        <section class="panel">
+          <h2>Side by side</h2>
+          <p class="sub" id="cmpSub"></p>
+          <div class="tbl"><table class="cmp" id="cmp"></table></div>
+        </section>
+        <section class="panel">
+          <h2>Growth of $1</h2>
+          <p class="sub">Month-end value, log scale, after 0.05%/yr fees on the stock, T-bill and bond funds. The FIA sleeve is flat until it is credited each December.</p>
+          <div class="chart"><canvas id="growth" role="img" aria-label="Growth of one dollar for the chosen mix, 60/40 and the vol-matched mix"></canvas></div>
+        </section>
+        <section class="panel">
+          <h2>Drawdown</h2>
+          <p class="sub">Fall from the previous month-end high.</p>
+          <div class="chart sm"><canvas id="dd" role="img" aria-label="Drawdown from the previous high for the chosen mix, 60/40 and the vol-matched mix"></canvas></div>
+        </section>
+        <section class="panel">
+          <h2>Rolling 10- and 20-year returns</h2>
+          <p class="sub" id="rollSub"></p>
+          <div class="tbl"><table class="cmp" id="roll"></table></div>
+        </section>
+        <section class="panel" id="wdPanel" hidden>
+          <h2>30-year withdrawals</h2>
+          <p class="sub" id="wdSub"></p>
+          <div class="tbl"><table class="cmp" id="wdT"></table></div>
+        </section>
+        <section class="panel">
+          <h2>FIA credits vs. the index</h2>
+          <p class="sub" id="crSub"></p>
+          <div class="tbl"><table class="cmp" id="cr"></table></div>
+        </section>
+        <section class="panel cav">
+          <h2>Caveats</h2>
+          <ul>
+            <li><b>The FIA looks smoother than it is.</b> The annuity is shown at a flat value all year and only moves when it is credited each December, so its volatility, and the volatility, Sharpe ratio and drawdowns of any mix that holds it, look better than a month-by-month market value would.</li>
+            <li><b>No dividends.</b> The FIA is credited on the Nasdaq-100 price index, which leaves out dividends. The stock sleeve uses the S&amp;P 500 total return.</li>
+            <li><b>Caps aren't guaranteed.</b> Real insurers reset caps every year at their discretion, usually lower for products without surrender charges. A flat cap for 40 years is a simplification.</li>
+            <li><b>The calibrated cap is a model, not history.</b> It is a stylised options budget (A-rated corporate yield minus a spread, spent on a one-year call spread), not caps any insurer actually offered. Products like this didn't exist before about 1995.</li>
+            <li><b>No surrender charges</b> or other annuity fees are assumed, and the FIA can be rebalanced every year at no cost.</li>
+            <li><b>Past results don't guarantee future ones.</b> One 40-year history, with heavily overlapping rolling windows, is a small sample.</li>
+          </ul>
+        </section>
+        <section class="panel how">
+          <h2>Method and data</h2>
+          <ul>
+            <li><b>Mixes.</b> S&amp;P 500 total return, 3-month T-bills, a Nasdaq-linked FIA and the Bloomberg US Aggregate bond index, rebalanced to target each December month-end (a January 1 anniversary). 0.05%/yr fee on the three fund sleeves, deducted monthly; no fee on the FIA.</li>
+            <li><b>FIA.</b> Annual point-to-point on the Nasdaq-100 price index, 100% participation, 0% floor: credit = min(cap, max(0, Dec-to-Dec price return)), added every December. Jan–Nov 2026 is a partial year with no credit yet.</li>
+            <li><b>Calibrated cap.</b> For each crediting year, budget = max(0, A-corporate yield − spread), set at the prior Dec 31. The cap is the upper strike of a one-year at-the-money call spread on the Nasdaq-100 that costs exactly the budget (Black-Scholes, 0.7% dividend yield, risk-free rate = 1-year Treasury, volatility = VXN from 2002, trailing one-year realized volatility before). If the budget buys the whole at-the-money call, that year is uncapped. The yield is the ICE BofA A US Corporate effective yield (FRED BAMLC0A3CAEY) where FRED has it (crediting years 2024–26), and Moody's Baa minus <span id="offTxt">0.89</span> pp before that (the average gap over the 36-month overlap). The default 1.97% spread is the one that gives exactly a 9% cap at the 30 Nov 2026 inputs: A-corporate yield 5.70%, VXN 30.46, 1-year Treasury 4.64%. The page re-solves every cap in your browser when you change the spread.</li>
+            <li><b>Vol-matched mix.</b> The S&amp;P 500 / US Agg mix, rebalanced the same way, whose monthly volatility equals your mix's over the same window. It is solved in your browser each time.</li>
+            <li><b>Statistics.</b> CAGR from monthly values; volatility, Sharpe (vs. T-bills) and drawdowns from month-end data; calendar years and rolling windows use complete years through 2025. A rolling window "wins" if its CAGR beats the reference.</li>
+            <li><b>Withdrawals.</b> The rate times the starting balance is taken each January and grows with CPI; balances are in real start-year dollars. A window fails if the balance reaches zero. Windows start each January from the first year of the backtest through 1996, so the last ends in December 2025.</li>
+            <li><b>Data.</b> S&amp;P 500 TR: ^SP500TR from 1988, earlier ^GSPC plus Shiller dividends. US Agg: VBMFX plus its 0.20% expense ratio from 1987; earlier, a Treasury/corporate par-bond proxy scaled to published annual Agg returns (intermediate Treasuries before 1976). T-bills: FRED TB3MS. CPI: CPI-U, with the missing October 2025 print interpolated. All data are embedded in the page; nothing is fetched live. This page reruns the research engine (fia-bt) in JavaScript and reproduces its published numbers.</li>
+          </ul>
+        </section>
+        <p class="disc">Research backtest for discussion, not a forecast, a product recommendation or advice. Source study: fia-bt (December 2026).</p>
+      </div>
+    </main>
+  </div>
+</div>
+<script>
+// ENGINE START (mirrors /workspace/fia-bt engine.py / followup.py / section13-14.py; tested by tools/test-fia-vs-6040.js)
+const FX = (() => {
+  // ---- normal CDF (W. J. Cody rational erfc, ~1e-16 relative) ----
+  function erfc(x) {
+    const ax = Math.abs(x); let r;
+    if (ax < 0.5) {
+      const a = [3.16112374387056560e00, 1.13864154151050156e02, 3.77485237685302021e02, 3.20937758913846947e03, 1.85777706184603153e-1];
+      const b = [2.36012909523441209e01, 2.44024637934444173e02, 1.28261652607737228e03, 2.84423683343917062e03];
+      const z = x * x; let xn = a[4] * z, xd = z;
+      for (let i = 0; i < 3; i++) { xn = (xn + a[i]) * z; xd = (xd + b[i]) * z; }
+      return 1 - x * (xn + a[3]) / (xd + b[3]);
+    }
+    if (ax <= 4) {
+      const c = [5.64188496988670089e-1, 8.88314979438837594e00, 6.61191906371416295e01, 2.98635138197400131e02, 8.81952221241769090e02, 1.71204761263407058e03, 2.05107837782607147e03, 1.23033935479799725e03, 2.15311535474403846e-8];
+      const d = [1.57449261107098347e01, 1.17693950891312499e02, 5.37181101862009858e02, 1.62138957456669019e03, 3.29079923573345963e03, 4.36261909014324716e03, 3.43936767414372164e03, 1.23033935480374942e03];
+      let xn = c[8] * ax, xd = ax;
+      for (let i = 0; i < 7; i++) { xn = (xn + c[i]) * ax; xd = (xd + d[i]) * ax; }
+      r = (xn + c[7]) / (xd + d[7]);
+    } else {
+      const p = [3.05326634961232344e-1, 3.60344899949804439e-1, 1.25781726111229246e-1, 1.60837851487422766e-2, 6.58749161529837803e-4, 1.63153871373020978e-2];
+      const q = [2.56852019228982242e00, 1.87295284992346725e00, 5.27905102951428412e-1, 6.05183413124413191e-2, 2.33520497626869185e-3];
+      const z = 1 / (ax * ax); let xn = p[5] * z, xd = z;
+      for (let i = 0; i < 4; i++) { xn = (xn + p[i]) * z; xd = (xd + q[i]) * z; }
+      r = z * (xn + p[4]) / (xd + q[4]); r = (0.564189583547756287 - r) / ax;
+    }
+    const zz = Math.trunc(ax * 16) / 16, del = (ax - zz) * (ax + zz);
+    r = Math.exp(-zz * zz) * Math.exp(-del) * r;
+    return x < 0 ? 2 - r : r;
+  }
+  const ncdf = x => 0.5 * erfc(-x / Math.SQRT2);
+  function bsCall(S, K, T, r, q, sig) {
+    const d1 = (Math.log(S / K) + (r - q + sig * sig / 2) * T) / (sig * Math.sqrt(T)), d2 = d1 - sig * Math.sqrt(T);
+    return S * Math.exp(-q * T) * ncdf(d1) - K * Math.exp(-r * T) * ncdf(d2);
+  }
+  // upper strike K-1 so that C(ATM) - C(K) = budget; 0 if no budget; Infinity if budget >= ATM call
+  function solveCap(budget, r, q, sig) {
+    const atm = bsCall(1, 1, 1, r, q, sig);
+    if (budget <= 0) return 0;
+    if (budget >= atm) return Infinity;
+    let lo = 1 + 1e-9, hi = 1e4; const f = K => atm - bsCall(1, K, 1, r, q, sig) - budget;
+    for (let i = 0; i < 200 && hi - lo > 1e-14; i++) { const mid = (lo + hi) / 2; if (f(mid) < 0) lo = mid; else hi = mid; }
+    return (lo + hi) / 2 - 1;
+  }
+  // A-corp yield proxy for crediting year y (set at Dec y-1): ICE A effective yield where FRED has it, else Moody's Baa - offset
+  function corpYield(D, i, offset) { const c = D.cap_in; return c.ice[i] != null ? c.ice[i] / 100 : (c.baa[i] - offset) / 100; }
+  // caps by crediting year D.cap_years_from.. ; mode: {mode:'flat', cap} | {mode:'corp', spread, offset}
+  function caps(D, o) {
+    const n = D.cap_in.y1.length, out = [];
+    for (let i = 0; i < n; i++) {
+      if (o.mode === "flat") { out.push(o.cap); continue; }
+      const y = corpYield(D, i, o.offset == null ? D.offset : o.offset);
+      out.push(solveCap(Math.max(0, y - o.spread), D.cap_in.y1[i], D.q, D.cap_in.vol[i]));
+    }
+    return out;
+  }
+  function budgetDetail(D, o) {
+    return D.cap_in.y1.map((y1, i) => { const y = corpYield(D, i, o.offset == null ? D.offset : o.offset); return { year: D.cap_years_from + i, y, y1, vol: D.cap_in.vol[i], budget: Math.max(0, y - o.spread), src: D.cap_in.ice[i] != null ? "ICE BofA A EY" : "Baa − " + (o.offset == null ? D.offset : o.offset).toFixed(2) }; });
+  }
+  // spread that makes the cap equal `cap` at the given inputs (yield y, rate r, vol, dividend q)
+  function impliedSpread(y, r, vol, q, cap) { const cost = bsCall(1, 1, 1, r, q, vol) - bsCall(1, 1 + cap, 1, r, q, vol); return { spread: y - cost, cost, atm: bsCall(1, 1, 1, r, q, vol) }; }
+  const mIdx = (D, ym) => { const [y, m] = ym.split("-").map(Number), [y0, m0] = D.m0.split("-").map(Number); return (y - y0) * 12 + (m - m0); };
+  const mYM = (D, i) => { const [y0, m0] = D.m0.split("-").map(Number), t = y0 * 12 + m0 - 1 + i; return [Math.floor(t / 12), t % 12 + 1]; };
+  // annual price return of the crediting index for calendar year y
+  function idxRet(D, index, y) { const a = D.dec[index][y - 1 - D.dec_from], b = D.dec[index][y - D.dec_from]; return a == null || b == null || y - D.dec_from >= D.dec[index].length ? null : b / a - 1; }
+  function credits(D, index, capArr, y0, y1) {
+    const out = [];
+    for (let y = y0; y <= y1; y++) {
+      const ir = idxRet(D, index, y); if (ir == null) continue;
+      const cap = capArr[y - D.cap_years_from];
+      out.push({ year: y, idx: ir, cap, credit: Math.min(Math.max(ir, 0), cap) });
+    }
+    return out;
+  }
+  // w = [stock, tbill, fia, agg]; s = start month index (Dec); e = end month index; fiaBH: secondary B&H variant (FIA untouched, stock:tbill reset)
+  function simulate(D, w, s, e, index, capArr, fiaBH) {
+    const fee = D.fee, R = D.ret, cr = {};
+    if (w[2] > 0) { const [ys] = mYM(D, s); for (const c of credits(D, index, capArr, ys + 1, 2026)) cr[c.year] = c.credit; }
+    let h = w.slice(); const P = [], r = [];
+    for (let i = s + 1; i <= e; i++) {
+      const rs = R.sp500tr[i - 1] - fee, rt = R.tbill[i - 1] - fee, rb = R.bond[i - 1] - fee;
+      h = [h[0] * (1 + rs), h[1] * (1 + rt), h[2], h[3] * (1 + rb)];
+      const [y, m] = mYM(D, i);
+      if (m === 12) {
+        if (w[2] > 0) h[2] *= 1 + (cr[y] || 0);
+        if (fiaBH) { const rest = h[0] + h[1]; h[0] = rest * w[0] / (w[0] + w[1]); h[1] = rest * w[1] / (w[0] + w[1]); }
+        else { const t = h[0] + h[1] + h[2] + h[3]; h = w.map(x => t * x); }
+      }
+      const v = h[0] + h[1] + h[2] + h[3];
+      r.push(P.length ? v / P[P.length - 1] - 1 : v - 1); P.push(v);
+    }
+    return { s, e, P, r };
+  }
+  const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const sd = a => { const m = mean(a); return Math.sqrt(a.reduce((x, y) => x + (y - m) * (y - m), 0) / (a.length - 1)); };
+  const median = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+  // year-end values: Dec of start year = 1, then each complete December up to 2025
+  function yearEnds(D, run) {
+    const [ys] = mYM(D, run.s), out = { years: [ys], v: [1] };
+    run.P.forEach((v, k) => { const [y, m] = mYM(D, run.s + 1 + k); if (m === 12 && y <= 2025) { out.years.push(y); out.v.push(v); } });
+    return out;
+  }
+  function metrics(D, run) {
+    const n = run.P.length, ex = run.r.map((x, k) => x - D.ret.tbill[run.s + k]);
+    let pk = 1, mdd = 0, mddAt = run.s; run.P.forEach((v, k) => { pk = Math.max(pk, v); const d = v / pk - 1; if (d < mdd) { mdd = d; mddAt = run.s + 1 + k; } });
+    const ye = yearEnds(D, run), cy = {}; for (let k = 1; k < ye.v.length; k++) cy[ye.years[k]] = ye.v[k] / ye.v[k - 1] - 1;
+    let worst = Infinity, worstYr = null; for (const y in cy) if (cy[y] < worst) { worst = cy[y]; worstYr = +y; }
+    const per = (a, b) => { const i0 = mIdx(D, a), i1 = mIdx(D, b); if (i0 <= run.s || i1 > run.e) return null; let p = 1; for (let i = i0; i <= i1; i++) p *= 1 + run.r[i - run.s - 1]; return p - 1; };
+    const dn = Math.sqrt(mean(ex.map(x => Math.min(x, 0) ** 2)));
+    return { CAGR: Math.pow(run.P[n - 1], 12 / n) - 1, Vol: sd(run.r) * Math.sqrt(12), MaxDD: mdd, MaxDDAt: mYM(D, mddAt), Sharpe: mean(ex) / sd(ex) * Math.sqrt(12),
+      Sortino: mean(ex) / dn * Math.sqrt(12), WorstCY: worst, WorstCYYr: worstYr, CY: cy, CY2022: cy[2022] ?? null, CY2008: cy[2008] ?? null, Cum2000_02: per("2000-01", "2002-12") };
+  }
+  function rolling(D, runX, runY, n) {
+    const x = yearEnds(D, runX), y = yearEnds(D, runY), d = [], ends = [];
+    for (let i = n; i < x.v.length; i++) { d.push(Math.pow(x.v[i] / x.v[i - n], 1 / n) - Math.pow(y.v[i] / y.v[i - n], 1 / n)); ends.push(x.years[i]); }
+    if (!d.length) return null;
+    return { n: d.length, first: ends[0], last: ends[ends.length - 1], win: d.filter(v => v > 1e-12).length / d.length, median: median(d), min: Math.min(...d), max: Math.max(...d), d, ends };
+  }
+  // S&P/Agg stock weight whose monthly volatility (or max drawdown) matches `target` over the same window
+  function solveMix(D, s, e, target, key = "Vol") {
+    const f = ws => metrics(D, simulate(D, [ws, 0, 0, 1 - ws], s, e, "ndx", null))[key] - target;
+    let lo = 0, hi = 1, flo = f(lo);
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2, fm = f(mid); if ((fm < 0) === (flo < 0)) { lo = mid; flo = fm; } else hi = mid; }
+    return (lo + hi) / 2;
+  }
+  // 4% (rate) inflation-adjusted withdrawals of W0, taken each January, 30-year windows starting firstYear..lastYear
+  function withdraw(D, w, index, capArr, firstYear, lastYear, W0 = 1e6, rate = 0.04, fiaBH = false, years = 30) {
+    const out = [];
+    for (let sy = firstYear; sy <= lastYear; sy++) {
+      const s = mIdx(D, `${sy - 1}-12`), e = mIdx(D, `${sy + years - 1}-12`);
+      if (e > D.n_months - 1) break;
+      const run = simulate(D, w, s, e, index, capArr, fiaBH), cpi0 = D.cpi[s];
+      let W = W0, prev = 1; const path = [];
+      run.P.forEach((v, k) => {
+        const i = s + 1 + k, [, m] = mYM(D, i);
+        if (m === 1) W -= rate * W0 * D.cpi[i - 1] / cpi0;
+        W *= v / prev; prev = v; path.push(W / (D.cpi[i] / cpi0));
+      });
+      const mn = Math.min(...path);
+      out.push({ start: sy, end: path[path.length - 1], low: Math.min(mn, W0), failed: mn <= 0, path });
+    }
+    const ends = out.map(o => o.end), lows = out.map(o => o.low);
+    const iE = ends.indexOf(Math.min(...ends)), iL = lows.indexOf(Math.min(...lows));
+    return { windows: out, n: out.length, failures: out.filter(o => o.failed).length, failedStarts: out.filter(o => o.failed).map(o => o.start),
+      worstEnd: ends[iE], worstEndStart: out[iE] && out[iE].start, worstLow: lows[iL], worstLowStart: out[iL] && out[iL].start, medianEnd: median(ends) };
+  }
+  return { erfc, ncdf, bsCall, solveCap, corpYield, caps, budgetDetail, impliedSpread, mIdx, mYM, idxRet, credits, simulate, yearEnds, metrics, rolling, solveMix, withdraw, median };
+})();
+// ENGINE END
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const pct = (v, d = 2) => v == null || isNaN(v) ? "—" : (v * 100).toFixed(d) + "%";
+const spp = (v, d = 2) => v == null || isNaN(v) ? "—" : (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(d);
+const num = (v, d = 2) => v == null || isNaN(v) ? "—" : v.toFixed(d);
+const sgn = s => s.replace(/^-/, "−");
+const P = (v, d = 2) => sgn(pct(v, d));
+const usdk = v => v == null || isNaN(v) ? "—" : (v < 0 ? "−" : "") + "$" + Math.round(Math.abs(v) / 1000).toLocaleString("en-US") + "k";
+const capTxt = c => c === Infinity ? "uncapped" : pct(c, 1);
+const thead = cols => `<thead><tr>${cols.map(c => `<th scope="col">${c}</th>`).join("")}</tr></thead>`;
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WINS = { w1986: { start: "1985-12", index: "ndx", from: 1986, label: "Jan 1986 – Nov 2026", idxName: "Nasdaq-100" },
+  w1995: { start: "1994-12", index: "ndx", from: 1995, label: "Jan 1995 – Nov 2026", idxName: "Nasdaq-100" },
+  w1972: { start: "1971-12", index: "ixic", from: 1972, label: "Jan 1972 – Nov 2026 (Nasdaq Composite proxy)", idxName: "Nasdaq Composite (proxy)" } };
+const PRESET_NAME = { "60,0,0,40": "60/40", "50,10,40,0": "50/10/40 FIA", "50,10,20,20": "50/10/20/20 FIA/Agg", "60,0,20,20": "60/20/20 FIA/Agg" };
+const KEY = "calc-fia-vs-6040";
+const DEFAULTS = { win: "w1986", wS: 50, wT: 10, wF: 40, wB: 0, mode: "flat", cap: 9, spread: 1.97, wd: false, w0: 1000000, rate: 4 };
+const NUM = ["wS", "wT", "wF", "wB", "cap", "spread", "w0", "rate"];
+let st = { ...DEFAULTS };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) st = { ...DEFAULTS, ...s }; if (!WINS[st.win]) st.win = DEFAULTS.win; } catch (e) {}
+function setInputs() {
+  NUM.forEach(k => $(k).value = st[k]); $("wd").checked = !!st.wd;
+  Object.keys(WINS).forEach(k => $(k).setAttribute("aria-pressed", String(st.win === k)));
+  $("mFlat").setAttribute("aria-pressed", String(st.mode === "flat")); $("mCorp").setAttribute("aria-pressed", String(st.mode === "corp"));
+  $("capBox").hidden = st.mode !== "flat"; $("spreadBox").hidden = st.mode !== "corp";
+  $("w0Box").hidden = $("rateBox").hidden = !st.wd;
+  const key = [st.wS, st.wT, st.wF, st.wB].map(Number).join(",");
+  document.querySelectorAll("#presets button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.w === key)));
+}
+function readInputs() { NUM.forEach(k => st[k] = $(k).value === "" ? NaN : parseFloat($(k).value)); st.wd = $("wd").checked; }
+NUM.forEach(k => $(k).addEventListener("input", () => { readInputs(); setInputs(); render(); }));
+$("wd").addEventListener("change", () => { readInputs(); setInputs(); render(); });
+Object.keys(WINS).forEach(k => $(k).onclick = () => { readInputs(); st.win = k; setInputs(); render(); });
+$("mFlat").onclick = () => { readInputs(); st.mode = "flat"; setInputs(); render(); };
+$("mCorp").onclick = () => { readInputs(); st.mode = "corp"; setInputs(); render(); };
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { readInputs(); [st.wS, st.wT, st.wF, st.wB] = b.dataset.w.split(",").map(Number); setInputs(); render(); });
+$("reset").onclick = () => { st = { ...DEFAULTS }; setInputs(); render(); };
+setInputs();
+let D = null; const charts = {};
+function showError(msg) { $("errs").innerHTML = '<div class="errbox" role="alert">' + msg + "</div>"; $("content").hidden = true; }
+function mixName(w) { const k = w.map(x => +(x * 100).toFixed(6)).join(","); return PRESET_NAME[k] || `Custom ${w.map(x => +(x * 100).toFixed(2)).join("/")}`; }
+let capCache = { key: null, caps: null };
+function getCaps() {
+  const key = st.mode === "flat" ? "f" + st.cap : "c" + st.spread;
+  if (capCache.key !== key) capCache = { key, caps: FX.caps(D, st.mode === "flat" ? { mode: "flat", cap: st.cap / 100 } : { mode: "corp", spread: st.spread / 100 }) };
+  return capCache.caps;
+}
+function render() {
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+  const sum = st.wS + st.wT + st.wF + st.wB;
+  $("sumHint").innerHTML = isNaN(sum) ? "Enter all four weights." : Math.abs(sum - 100) < 1e-6 ? `Total 100%.` : `<span class="sumbad">Total ${+sum.toFixed(2)}% — weights must add up to 100%.</span>`;
+  const W = WINS[st.win];
+  $("winHint").textContent = st.win === "w1972" ? "Credits the FIA on the Nasdaq Composite price index, a proxy: there was no Nasdaq-100 before 1986 and no FIAs like this before about 1995." : `${W.label}, FIA credited on the Nasdaq-100 price index.`;
+  if (!D) return;
+  const bad = [];
+  for (const [k, n] of [["wS", "S&P 500"], ["wT", "T-bill"], ["wF", "FIA"], ["wB", "Agg"]]) if (!(st[k] >= 0 && st[k] <= 100)) bad.push(`${n} weight must be between 0% and 100%.`);
+  if (!bad.length && Math.abs(sum - 100) > 1e-6) bad.push(`The four weights add up to ${+sum.toFixed(2)}%. They must add up to 100%.`);
+  if (st.mode === "flat" && !(st.cap >= 4 && st.cap <= 15)) bad.push("The flat cap must be between 4% and 15%.");
+  if (st.mode === "corp" && !(st.spread >= -3 && st.spread <= 6)) bad.push("The spread must be between −3% and 6%.");
+  if (st.wd && !(st.w0 > 0)) bad.push("Starting balance must be more than zero.");
+  if (st.wd && !(st.rate >= 0 && st.rate <= 15)) bad.push("Withdrawal rate must be between 0% and 15%.");
+  if (bad.length) { showError(bad.join(" ")); return; }
+  $("errs").innerHTML = ""; $("content").hidden = false;
+  $("proxyWarn").hidden = st.win !== "w1972";
+  const caps = getCaps();
+  const c = D.calib, nowCap = st.mode === "corp" ? FX.solveCap(Math.max(0, c.y - st.spread / 100), c.r, D.q, c.vxn) : null;
+  $("capHint").innerHTML = st.mode === "flat" ? "Same cap every year. Floor 0%: the FIA never loses value." :
+    `Caps are re-solved each year from that year's corporate yield, rates and Nasdaq volatility. At the 30 Nov 2026 inputs this spread gives a cap of <b>${capTxt(nowCap)}</b> (1.97% gives exactly 9%). Floor 0%.`;
+  const w = [st.wS, st.wT, st.wF, st.wB].map(x => x / 100), name = mixName(w);
+  const capName = st.mode === "flat" ? `${+st.cap}% cap` : `calibrated cap, ${num(st.spread)}% spread`;
+  const s = FX.mIdx(D, W.start), e = D.n_months - 1;
+  const run = FX.simulate(D, w, s, e, W.index, caps), M = FX.metrics(D, run);
+  const runA = FX.simulate(D, [.6, 0, 0, .4], s, e, W.index, caps), MA = FX.metrics(D, runA);
+  const wv = FX.solveMix(D, s, e, M.Vol), runV = FX.simulate(D, [wv, 0, 0, 1 - wv], s, e, W.index, caps), MV = FX.metrics(D, runV);
+  const vmName = `Vol-matched ${(wv * 100).toFixed(2)}/${(100 - wv * 100).toFixed(2)} S&P/Agg`;
+  const ROWS = [{ n: `${name}${w[2] > 0 ? ` (${capName})` : ""}`, M, run, col: "--s1", hi: true }, { n: "60/40 S&P/Agg", M: MA, run: runA, col: "--s5" }, { n: vmName, M: MV, run: runV, col: "--s3", dash: true }];
+  // stats
+  const st2 = (k, f, key, extra = "") => `<div class="stat"><span class="k">${k}</span><span class="v">${f(M[key])}</span><span class="d">60/40 ${f(MA[key])} · vol-matched ${f(MV[key])}${extra}</span></div>`;
+  $("stats").innerHTML = [st2("CAGR", P, "CAGR"), st2("Volatility", P, "Vol"), st2("Max drawdown", P, "MaxDD"), st2("Sharpe ratio", v => num(v), "Sharpe"),
+    `<div class="stat"><span class="k">Worst calendar year</span><span class="v">${P(M.WorstCY)}</span><span class="d">${M.WorstCYYr} · 60/40 ${P(MA.WorstCY)} (${MA.WorstCYYr}) · vol-matched ${P(MV.WorstCY)}</span></div>`,
+    st2("2022", P, "CY2022"), st2("2000–02 cumulative", P, "Cum2000_02"), st2("2008", P, "CY2008")].join("");
+  const r10V = FX.rolling(D, run, runV, 10), r10A = FX.rolling(D, run, runA, 10), r20V = FX.rolling(D, run, runV, 20), r20A = FX.rolling(D, run, runA, 20);
+  const dC = M.CAGR - MV.CAGR;
+  $("lead").innerHTML = `Over ${W.label}, <b>${ROWS[0].n}</b> compounded at <b>${P(M.CAGR)}</b> a year with ${P(M.Vol)} volatility, against ${P(MA.CAGR)} for 60/40 and ${P(MV.CAGR)} for the ${(wv * 100).toFixed(2)}/${(100 - wv * 100).toFixed(2)} S&amp;P/Agg mix with the same volatility (${dC >= 0 ? "ahead by" : "behind by"} ${Math.abs(dC * 100).toFixed(2)} pp a year). ` +
+    `It beat the vol-matched mix in ${pct(r10V.win, 0)} of ${r10V.n} rolling 10-year windows` + (r20V ? ` and ${pct(r20V.win, 0)} of ${r20V.n} 20-year windows` : "") + `, and 60/40 in ${pct(r10A.win, 0)} of 10-year windows.`;
+  $("cmpSub").textContent = `${W.label}. Max-drawdown month and worst calendar year in brackets. Calendar years are complete years through 2025.`;
+  const ym = a => `${MON[a[1] - 1]} ${a[0]}`;
+  $("cmp").innerHTML = thead(["Portfolio", "CAGR", "Volatility", "Max drawdown", "Sharpe", "Sortino", "Worst year", "2022", "2000–02", "2008", "$1 grows to"]) + "<tbody>" +
+    ROWS.map(r => `<tr${r.hi ? ' class="hi"' : ""}><td>${r.n}</td><td>${P(r.M.CAGR)}</td><td>${P(r.M.Vol)}</td><td>${P(r.M.MaxDD)} (${ym(r.M.MaxDDAt)})</td><td>${num(r.M.Sharpe)}</td><td>${num(r.M.Sortino)}</td><td>${P(r.M.WorstCY)} (${r.M.WorstCYYr})</td><td>${P(r.M.CY2022)}</td><td>${P(r.M.Cum2000_02)}</td><td>${P(r.M.CY2008)}</td><td>$${r.run.P[r.run.P.length - 1].toFixed(2)}</td></tr>`).join("") + "</tbody>";
+  // rolling
+  const rr = (lab, r) => r ? `<tr><td>${lab}</td><td>${r.n} (ending ${r.first}–${r.last})</td><td>${pct(r.win, 1)}</td><td class="${r.median >= 0 ? "pos" : "neg"}">${sgn(spp(r.median))}</td><td>${sgn(spp(r.min))}</td><td>${sgn(spp(r.max))}</td></tr>` : `<tr><td>${lab}</td><td colspan="5">Window too short</td></tr>`;
+  $("rollSub").textContent = `Annualized return of your mix minus the reference over every rolling window of complete calendar years, in percentage points a year. "Win rate" is the share of windows where your mix came out ahead.`;
+  $("roll").innerHTML = thead(["Comparison", "Windows", "Win rate", "Median", "Worst", "Best"]) + "<tbody>" +
+    rr("10-year vs. 60/40", r10A) + rr("10-year vs. vol-matched mix", r10V) + rr("20-year vs. 60/40", r20A) + rr("20-year vs. vol-matched mix", r20V) + "</tbody>";
+  // withdrawals
+  $("wdPanel").hidden = !st.wd;
+  $("wdHint").textContent = st.wd ? `Windows start each January from ${W.from} to 1996.` : "Off. Tick to test inflation-adjusted withdrawals over every 30-year window.";
+  if (st.wd) {
+    const W0 = st.w0, rt = st.rate / 100;
+    const res = ROWS.map(r => ({ r, x: FX.withdraw(D, r === ROWS[0] ? w : r === ROWS[1] ? [.6, 0, 0, .4] : [wv, 0, 0, 1 - wv], W.index, caps, W.from, 1996, W0, rt) }));
+    const n = res[0].x.n;
+    $("wdSub").textContent = `${n} windows (January ${W.from} to January 1996 starts). ${pct(rt, 2)} of $${Math.round(W0).toLocaleString("en-US")} is withdrawn each January and grows with CPI. Real start-year dollars; a negative balance means the money ran out and the shortfall kept growing.`;
+    $("wdT").innerHTML = thead(["Portfolio", "Failures", "Failed starts", "Worst ending balance", "Worst low along the way", "Median ending balance"]) + "<tbody>" +
+      res.map(({ r, x }) => `<tr${r.hi ? ' class="hi"' : ""}><td>${r.n}</td><td${x.failures ? ' class="neg"' : ""}>${x.failures} of ${x.n}</td><td>${x.failedStarts.length ? x.failedStarts.join(" ") : "—"}</td><td${x.worstEnd < 0 ? ' class="neg"' : ""}>${usdk(x.worstEnd)} (${x.worstEndStart})</td><td${x.worstLow < 0 ? ' class="neg"' : ""}>${usdk(x.worstLow)} (${x.worstLowStart})</td><td>${usdk(x.medianEnd)}</td></tr>`).join("") + "</tbody>";
+  }
+  // credits
+  const cr = FX.credits(D, W.index, caps, W.from, 2025);
+  const atCap = cr.filter(x => x.idx >= x.cap).length, at0 = cr.filter(x => x.credit <= 1e-12).length;
+  const avgCr = cr.reduce((t, x) => t + x.credit, 0) / cr.length, fin = cr.filter(x => x.cap !== Infinity), avgCap = fin.reduce((t, x) => t + x.cap, 0) / fin.length;
+  const det = st.mode === "corp" ? FX.budgetDetail(D, { spread: st.spread / 100 }) : null;
+  $("crSub").innerHTML = `${cr.length} crediting years ${W.from}–2025 on the ${W.idxName} price index: credited at the cap in <b>${pct(atCap / cr.length, 1)}</b> of years and 0% in <b>${pct(at0 / cr.length, 1)}</b>. Average credit ${pct(avgCr)}; average cap ${pct(avgCap)}${cr.length - fin.length ? ` (excluding ${cr.length - fin.length} uncapped year${cr.length - fin.length === 1 ? "" : "s"})` : ""}; years with a 0% cap: ${cr.filter(x => x.cap === 0).map(x => x.year).join(", ") || "none"}.${w[2] > 0 ? "" : " This mix holds no FIA, so the credits are shown for reference only."}`;
+  const ccols = ["Year", W.idxName + " price return", "Cap", "Credit", "Result"]; if (det) ccols.push("A-corp yield", "1y Treasury", "Vol", "Budget");
+  $("cr").innerHTML = thead(ccols) + "<tbody>" + cr.map(x => {
+    const dd = det && det[x.year - D.cap_years_from];
+    const res = x.credit <= 1e-12 ? "0% (index down)" : x.idx >= x.cap ? "at cap" : x.cap === Infinity ? "full return (uncapped)" : "full return";
+    return `<tr><td>${x.year}</td><td class="${x.idx < 0 ? "neg" : ""}">${P(x.idx, 1)}</td><td>${capTxt(x.cap)}</td><td>${pct(x.credit, 1)}</td><td>${res}</td>${dd ? `<td>${pct(dd.y)}</td><td>${pct(dd.y1)}</td><td>${pct(dd.vol, 1)}</td><td>${pct(dd.budget)}</td>` : ""}</tr>`;
+  }).join("") + "</tbody>";
+  draw(ROWS, s);
+}
+const FF = '"Public Sans", system-ui, sans-serif';
+function baseOpts(fmt, log) {
+  const line = css("--line"), muted = css("--muted");
+  return { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+    plugins: { legend: { position: "top", align: "start", labels: { color: css("--ink-2"), boxWidth: 12, boxHeight: 12, font: { family: FF } } },
+      tooltip: { backgroundColor: css("--surface"), titleColor: css("--ink"), bodyColor: css("--ink-2"), borderColor: line, borderWidth: 1, padding: 10, titleFont: { family: FF, weight: "600" }, bodyFont: { family: FF },
+        callbacks: { label: c => ` ${c.dataset.label}: ${fmt(c.parsed.y)}` } } },
+    scales: { x: { grid: { display: false }, border: { color: line }, ticks: { color: muted, font: { family: FF }, maxRotation: 0, autoSkip: true, maxTicksLimit: 10, callback: function (v) { return this.getLabelForValue(v).slice(0, 4); } } },
+      y: { type: log ? "logarithmic" : "linear", grid: { color: line }, border: { display: false }, ticks: { color: muted, font: { family: FF }, callback: v => { if (!log) return fmt(v); const m = v / Math.pow(10, Math.floor(Math.log10(v) + 1e-9)); return [1, 2, 5].some(x => Math.abs(m - x) < 1e-6) ? fmt(v) : ""; } } } } };
+}
+function draw(ROWS, s) {
+  if (typeof Chart === "undefined") return;
+  const labels = [s, ...ROWS[0].run.P.map((_, k) => s + 1 + k)].map(i => { const [y, m] = FX.mYM(D, i); return `${y}-${String(m).padStart(2, "0")}`; });
+  const ds = (f) => ROWS.map(r => ({ label: r.n, data: f(r), borderColor: css(r.col), backgroundColor: css(r.col), borderWidth: r.hi ? 2.2 : 1.6, borderDash: r.dash ? [6, 4] : [], pointRadius: 0 }));
+  const go = baseOpts(v => "$" + (v >= 10 ? v.toFixed(0) : v.toFixed(2)), true);
+  if (charts.g) charts.g.destroy();
+  charts.g = new Chart($("growth"), { type: "line", data: { labels, datasets: ds(r => [1, ...r.run.P]) }, options: go });
+  const ddo = baseOpts(v => (v * 100).toFixed(0) + "%", false); ddo.scales.y.max = 0;
+  const dds = r => { let pk = 1; return [0, ...r.run.P.map(v => { pk = Math.max(pk, v); return v / pk - 1; })]; };
+  if (charts.d) charts.d.destroy();
+  charts.d = new Chart($("dd"), { type: "line", data: { labels, datasets: ds(dds) }, options: ddo });
+}
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+if (typeof Chart !== "undefined") { Chart.defaults.font.family = FF; }
+fetch("data/fia-vs-6040.json").then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(j => { D = j; $("offTxt").textContent = D.offset.toFixed(2); render(); })
+  .catch(e => showError("Couldn't load the backtest data (" + e.message + "). Reload the page to try again."));
+</script>
+</body>
+</html>
