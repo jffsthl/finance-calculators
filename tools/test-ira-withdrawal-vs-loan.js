@@ -112,10 +112,74 @@ for (const c of PY) { const r = run(CASES[c.id]), id = c.id;
   ok((c.breakevenLoanRate === null) === (r.beLoan.r === null), `PY case ${id} loan breakeven none-ness`); if (c.breakevenLoanRate !== null) near(r.beLoan.r, c.breakevenLoanRate, 1e-7, `PY case ${id} breakeven loan rate`);
   ok((c.breakevenLumpRate === null) === (r.beLump.r === null), `PY case ${id} lump breakeven none-ness`); if (c.breakevenLumpRate !== null) near(r.beLump.r, c.breakevenLumpRate, 1e-7, `PY case ${id} breakeven lump rate`); }
 
+// ---------- 6. chart series (pre-tax IRA balance, monthly) and the year-by-year table ----------
+const nBefore = n;
+{ // build the page's table() in node: extract from the HTML and give it a tiny DOM stub
+  const t0 = H.indexOf('function table(r) {'), t1 = H.indexOf('window.matchMedia("(prefers-color-scheme: dark)")');
+  const stub = { tbl: { innerHTML: '' } };
+  const fmt = 'const usd = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 });';
+  const tableFn = new Function('$', fmt + H.slice(H.indexOf('function table(r) {'), t1) + ';return table;')(id => stub[id]);
+  const parseRows = html => [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map(m => [...m[1].matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(c => c[1]));
+  const money = t => t === '—' || t === '' ? 0 : Number(t.replace(/[−-]/, '-').replace(/[$,]/g, ''));
+  const D2 = { cost: 30000, ira: 150000, age: 65, noPen: false, lumpRate: .32, ongoRate: .22, retRate: .22, loanRate: .085, loanYrs: 5, fees: 0, deduct: false, iraRet: .07, horizon: 20 };
+  const variants = [D2, { ...D2, lumpRate: .22 }, { ...D2, loanRate: .12 }, { ...D2, age: 50, lumpRate: .24, ongoRate: .24, retRate: .24 }, { ...D2, loanYrs: 10 },
+    { ...D2, cost: 45000, age: 57.5, loanYrs: 7, fees: 1500, deduct: true, lumpRate: .35, ongoRate: .24, retRate: .20, horizon: 12, iraRet: .06 }, { ...D2, horizon: 5 }, { ...D2, ira: 60000, iraRet: -.02 }];
+  for (const raw of variants) {
+    const r = IWL.run(raw), o = r.o, tag = JSON.stringify(raw);
+    for (const k of ['A', 'B']) { const S = r[k];
+      ok(S.monthly.length === o.H, `monthly series has ${o.H} month-end points (${k}) ` + tag);
+      near(S.before, raw.ira, 1e-9, 'series "before" = full IRA balance ' + k);
+      near(S.pre0.ira, k === 'A' ? raw.ira - S.gross0 : raw.ira, 1e-9, 'pre0 IRA: A after the lump sum, B full ' + tag);
+      near(S.pre0.loan, k === 'A' ? 0 : o.principal, 1e-9, 'pre0 loan ' + k);
+      // month-end balances are consistent with the year-end rows
+      let worst = 0; for (let y = 1; y <= o.H / 12; y++) worst = Math.max(worst, Math.abs(S.monthly[12 * y - 1].ira - S.rows[y].ira), Math.abs(S.monthly[12 * y - 1].loan - S.rows[y].loan));
+      near(worst, 0, 1e-9, `month 12y = year-end row y (${k}) ` + tag);
+      near(S.monthly[o.H - 1].ira, S.final.ira, 1e-9, 'last month = final IRA ' + k);
+      // withdrawals by year add up to the total gross withdrawals
+      const sum = S.yrDist.reduce((a, v) => a + v, 0) + (k === 'A' ? S.gross0 : 0);
+      near(sum, S.dist, 1e-6, `yearly withdrawals (+ A's lump sum) = total gross withdrawals (${k}) ` + tag);
+      ok(S.yrDist.length === o.H / 12, 'one withdrawal figure per year ' + k);
+    }
+    // loan is zero from the end of the term; B loan at t=0 = cost + fees
+    ok(r.B.monthly[o.n - 1].loan < 1e-6 && (o.n >= o.H || r.B.monthly[o.n].loan < 1e-6), 'B loan paid off at the end of the term ' + tag);
+    // table
+    tableFn(r); const rows = parseRows(stub.tbl.innerHTML), hdr = rows[0];
+    ok(rows.length === 1 + 2 + o.H / 12 + 1, `table rows: header + before + start + ${o.H / 12} years + total (${rows.length}) ` + tag);
+    ok(rows[1][0] === 'Today (before)' && rows[2][0] === 'Yr 1 start', 'first rows: Today (before), Yr 1 start ' + tag);
+    near(money(rows[1][1]), raw.ira, 0.5, 'table before A IRA'); near(money(rows[1][5]), raw.ira, 0.5, 'table before B IRA');
+    near(money(rows[1][4]), raw.ira * (1 - raw.retRate), 0.5, 'table before A after-tax'); near(money(rows[1][8]), raw.ira * (1 - raw.retRate), 0.5, 'table before B after-tax');
+    near(money(rows[2][1]), raw.ira - r.A.gross0, 0.5, 'table start A IRA = 150k - lump'); near(money(rows[2][2]), r.A.gross0, 0.5, 'table start A withdrawal = lump');
+    near(money(rows[2][7]), o.principal, 0.5, 'table start B loan = cost + fees'); near(money(rows[2][3]), 0, 0, 'A loan always 0 (start)');
+    let wA = 0, wB = 0;
+    for (let y = 1; y <= o.H / 12; y++) { const row = rows[2 + y]; ok(row[0].startsWith('Yr ' + y), 'row label Yr ' + y);
+      near(money(row[1]), r.A.rows[y].ira, 0.5, `table yr ${y} A IRA`); near(money(row[5]), r.B.rows[y].ira, 0.5, `table yr ${y} B IRA`);
+      near(money(row[7]), r.B.rows[y].loan, 0.5, `table yr ${y} B loan`); near(money(row[3]), 0, 0, 'A loan always 0');
+      near(money(row[4]), r.A.rows[y].nw, 0.5, `table yr ${y} A after tax`); near(money(row[8]), r.B.rows[y].nw, 0.5, `table yr ${y} B after tax`);
+      near(money(row[2]), r.A.yrDist[y - 1], 0.5, `table yr ${y} A withdrawals`); near(money(row[6]), r.B.yrDist[y - 1], 0.5, `table yr ${y} B withdrawals`);
+      wA += money(row[2]); wB += money(row[6]); }
+    wA += money(rows[2][2]);
+    const tot = rows[rows.length - 1]; ok(tot[0] === 'Total withdrawals', 'total row');
+    near(money(tot[2]), r.A.dist, 1, 'table total A = A total gross withdrawals ' + tag); near(money(tot[6]), r.B.dist, 1, 'table total B = B total gross withdrawals ' + tag);
+    near(wA, r.A.dist, o.H / 12 * 0.5 + 1, 'sum of A withdrawal cells (each rounded to $1) = A total'); near(wB, r.B.dist, o.H / 12 * 0.5 + 1, 'sum of B withdrawal cells (each rounded to $1) = B total');
+  }
+  // required spot values at defaults
+  const r = IWL.run(D2);
+  near(r.A.before, 150000, 0, 'starts at 150,000 (A)'); near(r.B.before, 150000, 0, 'starts at 150,000 (B)');
+  near(r.A.pre0.ira, 105882.35, 0.005, 'A at t=0+ = 105,882.35'); near(r.B.pre0.ira, 150000, 0, 'B at t=0 = 150,000');
+  near(r.A.before * (1 - D2.retRate), 117000, 1e-9, 'after-tax view starts at 117,000'); near(r.B.before * (1 - D2.retRate), 117000, 1e-9, 'after-tax view starts at 117,000 (B)');
+  near(r.B.pre0.ira * (1 - D2.retRate) - r.B.pre0.loan, 87000, 1e-9, 'after-tax B after the loan is taken = 117,000 - 30,000');
+  near(r.A.pre0.ira * (1 - D2.retRate), 82588.24, 0.005, 'after-tax A after the lump sum');
+  // month-by-month recurrence: B's IRA grows for a month then loses that month's withdrawal
+  const gI = IWL.mrate(D2.iraRet); let prev = r.B.pre0.ira, w = 0;
+  for (let m = 1; m <= 60; m++) { const exp = prev * (1 + gI); w = Math.max(w, exp - r.B.monthly[m - 1].ira); prev = r.B.monthly[m - 1].ira; }
+  near(w, r.payment / (1 - .22), 1e-6, 'each month B loses exactly the grossed-up payment (max over months 1-60)');
+}
+const nNew = n - nBefore;
+
 // ---------- print the report table ----------
 console.log('case | after-tax IRA A | B | winner | gap | gap at end of term (B-A) | A gross | B total gross | payment | interest | breakeven loan rate | breakeven lump rate');
 for (const [id, o] of Object.entries(CASES)) { const r = run(o);
   console.log([id, r.A.final.nw.toFixed(0), r.B.final.nw.toFixed(0), r.winner, r.diff.toFixed(0), r.gapTerm.toFixed(0), r.A.gross0.toFixed(2), r.B.dist.toFixed(2), r.payment.toFixed(2), r.totalInterest.toFixed(2),
     r.beLoan.bound ? 'none(' + r.beLoan.bound + ')' : (r.beLoan.r * 100).toFixed(3) + '%', r.beLump.bound ? 'none(' + r.beLump.bound + ')' : (r.beLump.r * 100).toFixed(3) + '%'].join(' | ')); }
-console.log(`${n} checks, ${bad} failed`);
+console.log(`${n} checks, ${bad} failed (${n - nNew} existing + ${nNew} new chart/table checks)`);
 process.exit(bad ? 1 : 0);

@@ -25,6 +25,8 @@
 .drv table{width:auto;min-width:360px;margin:6px 0 4px}
 .head-in .in{border-color:var(--accent)}
 .head-in .f{justify-content:flex-end}
+.cseg{max-width:440px;margin:4px 0 12px}
+tr.before td{color:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -85,13 +87,18 @@
           <ul id="drv"></ul>
         </section>
         <section class="panel">
-          <h2>After-tax IRA, net of any loan owed</h2>
-          <p class="sub">IRA × (1 − retirement tax rate) − the loan balance still owed, at each year end. The project is the same in both, so it is left out. After the loan is repaid, the lines are simply the after-tax IRA.</p>
-          <div class="chart"><canvas id="c1" role="img" aria-label="Line chart of the after-tax IRA for the lump sum and for the loan paid from the IRA"></canvas></div>
+          <h2 id="chTitle">IRA balance (pre-tax)</h2>
+          <div class="seg cseg" role="group" aria-label="Chart view">
+            <button type="button" id="vPre" aria-pressed="true">IRA balance (pre-tax)</button>
+            <button type="button" id="vAfter" aria-pressed="false">After-tax, net of loan owed</button>
+          </div>
+          <p class="sub" id="chSub"></p>
+          <div class="chart"><canvas id="c1" role="img" aria-label="Line chart of the IRA balance over time for the lump sum and for the loan paid from the IRA"></canvas></div>
         </section>
         <section class="panel">
           <details id="tblWrap">
             <summary>Year by year</summary>
+            <p class="sub" style="margin-top:10px">"Today (before)" is the moment before the project. "Yr 1 start" is the same day, after A's lump sum is taken and B's loan is taken. For each following year the IRA balance is at year end, withdrawals are that year's gross IRA withdrawals, and the loan is the balance owed at year end.</p>
             <div class="tbl"><table id="tbl"></table></div>
           </details>
         </section>
@@ -148,6 +155,9 @@ const IWL = (() => {
     else loan = o.principal;
     const row = y => ({ year: y, ira, loan, nw: ira * (1 - o.retRate) - loan });
     const rows = [row(0)];
+    // chart / table extras (do not change any result): month-end pre-tax IRA and loan, and withdrawals by year.
+    // pre0 = the moment the lump sum is taken / the loan is taken, after the first withdrawal of A; monthly[m-1] = end of month m
+    const pre0 = { ira, loan }, monthly = [], yrDist = new Array(o.H / 12).fill(0); let beforeD = dist;
     for (let m = 1; m <= o.H; m++) {
       ira *= 1 + gI;
       if (path === 'B' && m <= o.n) {
@@ -156,9 +166,11 @@ const IWL = (() => {
         ira -= d; dist += d; taxPaid += d * o.ongoRate; penPaid += d * pen; saved += sv;
       }
       if (ira < minIra) minIra = ira;
+      monthly.push({ m, ira, loan });
+      yrDist[Math.floor((m - 1) / 12)] += dist - beforeD; beforeD = dist;
       if (m % 12 === 0) rows.push(row(m / 12));
     }
-    return { rows, final: rows[rows.length - 1], interest, dist, taxPaid, penPaid, saved, gross0, minIra };
+    return { pre0, monthly, yrDist, before: o.ira, rows, final: rows[rows.length - 1], interest, dist, taxPaid, penPaid, saved, gross0, minIra };
   }
   const adv = o => { const p = prep(o); return simulate(p, 'B').final.nw - simulate(p, 'A').final.nw; };    // B minus A: positive = the loan wins
   // root of a monotone f on [lo, hi]. bound: null if a root exists, else the scenario that wins on the whole range ('A' | 'B').
@@ -270,7 +282,7 @@ function render() {
     row(`IRA at ${H} yrs (pre-tax)`, usd, A.final.ira, B.final.ira, ratio(A.final.ira, B.final.ira)) +
     `<tr class="mark"><td>After-tax IRA at ${H} yrs (× ${pp(1 - o.retRate)})</td><td>${usd(A.final.nw)}${W === "A" ? " ✓" : ""}</td><td>${usd(B.final.nw)}${W === "B" ? " ✓" : ""}</td><td>${usd(r.adv)}</td></tr></tbody>`;
   drivers(r, o, pen0);
-  draw(r);
+  lastR = r; draw(r);
   table(r);
 }
 function drivers(r, o, pen0) {
@@ -292,22 +304,64 @@ function drivers(r, o, pen0) {
   $("drv").innerHTML = L.map(x => `<li>${x}</li>`).join("");
 }
 const FF = '"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
+// The chart is plotted monthly. Index 0 holds two points at the same x: "Today, before the project" and, just after, the moment the project is paid for; index k = end of month k.
+function series(r, view) {
+  const o = r.o, rr = o.retRate;
+  const conv = (path, x) => view === "pre" ? x.ira : x.ira * (1 - rr) - x.loan;
+  const out = {};
+  for (const k of ["A", "B"]) { const s = r[k]; out[k] = [{ x: 0, y: conv(k, { ira: s.before, loan: 0 }) }, { x: 0, y: conv(k, s.pre0) }, ...s.monthly.map(x => ({ x: x.m, y: conv(k, x) }))]; }
+  return out;
+}
+const termLine = { id: "termLine", afterDatasetsDraw(ch) {
+  const n = ch.$termN, xs = ch.scales.x; if (n == null) return;
+  const px = xs.getPixelForValue(n); if (px < xs.left || px > xs.right) return;
+  const c = ch.ctx, { top, bottom } = ch.chartArea; c.save();
+  c.strokeStyle = css("--ink-2"); c.lineWidth = 1; c.setLineDash([5, 4]); c.beginPath(); c.moveTo(px, top); c.lineTo(px, bottom); c.stroke();
+  c.setLineDash([]); c.fillStyle = css("--ink-2"); c.font = '600 12px "Public Sans", system-ui, sans-serif';
+  const txt = ch.$termLabel, w = c.measureText(txt).width, right = px + 6 + w > xs.right;
+  c.textAlign = right ? "right" : "left"; c.textBaseline = "top"; c.fillText(txt, right ? px - 6 : px + 6, top + 4);
+  c.restore();
+} };
+function xLabel(x) {   // x is the index: 0 = today, 1.. = end of month 1..
+  if (x === 0) return "Today";
+  return x % 12 === 0 ? "Yr " + x / 12 : "";
+}
 function draw(r) {
   if (typeof Chart === "undefined") return;
-  const labels = r.A.rows.map(x => x.year === 0 ? "Now" : "Yr " + x.year), line = css("--line"), muted = css("--muted"), ink2 = css("--ink-2");
-  const ds = (l, d, c) => ({ label: l, data: d, borderColor: c, backgroundColor: c, borderWidth: 2.25, pointRadius: 0 });
+  const pre = view === "pre", o = r.o, S = series(r, view), line = css("--line"), muted = css("--muted"), ink2 = css("--ink-2");
+  const N = o.H;   // last index = end of month H (index 0 = today)
+  const yrs = Array.from({ length: o.horizon + 1 }, (_, k) => 12 * k);   // 0 = today (before and just after the project), then each year end
+  const ds = (l, d, c) => ({ label: l, data: d, borderColor: c, backgroundColor: c, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4 });
+  $("chTitle").textContent = pre ? "IRA balance (pre-tax)" : "After-tax IRA, net of any loan owed";
+  $("chSub").innerHTML = pre
+    ? `Pre-tax IRA balance, month by month. "Today (before)" is the balance before the project (${usd(r.A.before)}). A then takes its lump sum at once, so its line drops vertically: ${usd(r.A.before)} → ${usd(r.A.pre0.ira)}. B keeps the full balance but pays the loan with a withdrawal every month, so its line grows more slowly (it can flatten or dip) until the loan ends at the dashed line. The y-axis starts at $0.`
+    : `IRA × (1 − retirement tax rate of ${pp(o.retRate)}) − the loan balance still owed, month by month. "Today (before)" is before the project (${usd(o.ira)} × ${pp(1 - o.retRate)} = ${usd(o.ira * (1 - o.retRate))}). At the next point A has taken its lump sum, and B owes the loan. After the loan is repaid at the dashed line, B's line is simply the after-tax IRA. The y-axis starts at $0.`;
+  const lbl = (x, di) => { const i = Math.round(x); return i === 0 ? (di === 0 ? "Today, before the project" : "Today, after the project is paid for") : "End of month " + i + " (year " + Math.ceil(i / 12) + ")"; };
   if (c1) c1.destroy();
-  c1 = new Chart($("c1"), { type: "line", data: { labels, datasets: [ds(NAMES.A, r.A.rows.map(x => x.nw), css("--s-a")), ds(NAMES.B, r.B.rows.map(x => x.nw), css("--s-b"))] },
+  c1 = new Chart($("c1"), { type: "line", data: { datasets: [ds(NAMES.A, S.A, css("--s-a")), ds(NAMES.B, S.B, css("--s-b"))] }, plugins: [termLine],
     options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
       plugins: { legend: { position: "top", align: "start", labels: { color: ink2, boxWidth: 12, boxHeight: 12, font: { family: FF, size: 12.5 } } },
-        tooltip: { backgroundColor: css("--surface"), titleColor: css("--ink"), bodyColor: ink2, borderColor: line, borderWidth: 1, padding: 10, callbacks: { label: c => ` ${c.dataset.label}: ${usd(c.parsed.y)}` } } },
-      scales: { x: { grid: { display: false }, border: { color: line }, ticks: { color: muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 12 } },
-        y: { grid: { color: line }, border: { display: false }, ticks: { color: muted, callback: v => usdK(v), maxTicksLimit: 6 } } } } });
+        tooltip: { backgroundColor: css("--surface"), titleColor: css("--ink"), bodyColor: ink2, borderColor: line, borderWidth: 1, padding: 10, callbacks: { title: items => lbl(items[0].parsed.x, items[0].dataIndex), label: c => ` ${c.dataset.label}: ${usd(c.parsed.y)}` } } },
+      scales: { x: { type: "linear", min: 0, max: N, afterBuildTicks: sc => { sc.ticks = yrs.map(v => ({ value: v })); },
+          grid: { display: false }, border: { color: line }, ticks: { color: muted, maxRotation: 0, autoSkip: false, callback(v) { const st = this.width < 420 ? 5 : this.width < 720 ? 2 : 1; return (v % 12 === 0 && (v / 12) % st === 0) ? xLabel(v) : ""; } } },
+        y: { min: 0, grid: { color: line }, border: { display: false }, ticks: { color: muted, callback: v => usdK(v), maxTicksLimit: 7 } } } } });
+  c1.$termN = o.n; c1.$termLabel = `Loan paid off (yr ${o.n / 12})`; c1.update("none");
 }
+let view = "pre";
+$("vPre").onclick = () => { view = "pre"; toggleView(); };
+$("vAfter").onclick = () => { view = "after"; toggleView(); };
+function toggleView() { $("vPre").setAttribute("aria-pressed", view === "pre"); $("vAfter").setAttribute("aria-pressed", view !== "pre"); if (lastR) draw(lastR); }
+let lastR;
 function table(r) {
-  $("tbl").innerHTML = `<thead><tr><th>Year</th><th>A IRA</th><th>A after tax</th><th>B IRA</th><th>B loan owed</th><th>B after tax, net of loan</th><th>B − A</th></tr></thead><tbody>` +
-    r.A.rows.map((a, y) => { const b = r.B.rows[y]; return `<tr><td>${y}</td><td>${usd(a.ira)}</td><td>${usd(a.nw)}</td><td>${usd(b.ira)}</td><td>${usd(b.loan)}</td><td>${usd(b.nw)}</td><td>${usd(b.nw - a.nw)}</td></tr>`; }).join("") + `</tbody>`;
+  const A = r.A, B = r.B;
+  const head = `<thead><tr><th>Year</th><th>A IRA (pre-tax)</th><th>A withdrawals</th><th>A loan</th><th>A after tax, net of loan</th><th>B IRA (pre-tax)</th><th>B withdrawals</th><th>B loan owed</th><th>B after tax, net of loan</th><th>B − A after tax</th></tr></thead><tbody>`;
+  const before = `<tr class="before"><td>Today (before)</td><td>${usd(A.before)}</td><td>—</td><td>—</td><td>${usd(A.before * (1 - r.o.retRate))}</td><td>${usd(B.before)}</td><td>—</td><td>—</td><td>${usd(B.before * (1 - r.o.retRate))}</td><td>${usd(0)}</td></tr>`;
+  const start = `<tr><td>Yr 1 start</td><td>${usd(A.pre0.ira)}</td><td>${usd(A.gross0)}</td><td>${usd(0)}</td><td>${usd(A.pre0.ira * (1 - r.o.retRate))}</td><td>${usd(B.pre0.ira)}</td><td>${usd(0)}</td><td>${usd(B.pre0.loan)}</td><td>${usd(B.pre0.ira * (1 - r.o.retRate) - B.pre0.loan)}</td><td>${usd((B.pre0.ira * (1 - r.o.retRate) - B.pre0.loan) - A.pre0.ira * (1 - r.o.retRate))}</td></tr>`;
+  const body = A.rows.slice(1).map((a, k) => { const y = k + 1, b = B.rows[y]; return `<tr${y === r.yT ? ' class="mark"' : ""}><td>Yr ${y}${y === r.yT ? " (loan end)" : ""}</td><td>${usd(a.ira)}</td><td>${dash0(A.yrDist[k])}</td><td>${usd(0)}</td><td>${usd(a.nw)}</td><td>${usd(b.ira)}</td><td>${dash0(B.yrDist[k])}</td><td>${usd(b.loan)}</td><td>${usd(b.nw)}</td><td>${usd(b.nw - a.nw)}</td></tr>`; }).join("");
+  const tot = `<tr class="total"><td>Total withdrawals</td><td></td><td>${usd(A.gross0 + A.yrDist.reduce((s, v) => s + v, 0))}</td><td></td><td></td><td></td><td>${usd(B.yrDist.reduce((s, v) => s + v, 0))}</td><td></td><td></td><td></td></tr>`;
+  $("tbl").innerHTML = head + before + start + body + tot + `</tbody>`;
 }
+const dash0 = v => v ? usd(v) : "—";
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 setInputs(); render();
 }
