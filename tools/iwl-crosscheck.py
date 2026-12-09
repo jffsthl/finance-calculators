@@ -1,66 +1,115 @@
-# python3 tools/iwl-crosscheck.py -> tools/iwl-crosscheck.json
-# Independent implementation of the IRA Withdrawal vs. Loan model, written by Claude Code from a plain-text spec (not from the page code).
+# python3 tools/iwl-crosscheck.py -> tools/iwl-crosscheck.json   (v2: lump sum vs. loan paid from the IRA; no outside income)
+# Independent implementation of the model, written by Claude Code from a plain-text spec (not from the page code).
 # tools/test-ira-withdrawal-vs-loan.js checks the page engine against its output.
 import json
-D=dict(X=30000,I=150000,age=50,noPen=False,fedRate=.24,stateRate=0,hiBracket=False,lumpRate=.24,retRate=.22,loanRate=.085,years=5,fees=0,deduct=False,iraRet=.07,taxRet=.07,drag=.01,H=20)
 
-def sim(p,sc):
-    n=p['years']*12; L=p['X']+p['fees']; i=p['loanRate']/12
-    P=L/n if i==0 else L*i/(1-(1+i)**-n)
-    marg=p['fedRate']+p['stateRate']; lump=p['lumpRate'] if p['hiBracket'] else marg
-    pen=lambda y:0.10 if (p['age']+y)<59.5 and not p['noPen'] else 0.0
-    gi=(1+p['iraRet'])**(1/12); gt=(1+p['taxRet']-p['drag'])**(1/12)
-    ira=p['I'];tax=0.0;bal=0.0;G=None
-    if sc=='A':
-        G=p['X']/(1-lump-pen(0)); ira-=G
-    else:
-        bal=L
-    nw=lambda:ira*(1-p['retRate'])+tax-bal
-    series=[nw()];yi=0.0;tint=0.0;gross=0.0;pent=0.0
-    for m in range(1,p['H']*12+1):
-        ira*=gi;tax*=gt
-        if m<=n:
-            y=(m-1)//12
-            if sc=='A':
-                tax+=P
-            else:
-                it=bal*i;bal+=it-P;yi+=it;tint+=it
-                if sc=='C':
-                    g=P/(1-marg-pen(y));ira-=g;gross+=g;pent+=g*pen(y);tax+=P
-            if m%12==0:
-                if sc!='A' and p['deduct']: tax+=yi*marg
-                yi=0.0
-        if m%12==0: series.append(nw())
-    return dict(nw=nw(),ira=ira,tax=tax,G=G,P=P,tint=tint,gross=gross,pen=pent,series=series)
+DEF = dict(X=30000, I=150000, age=65, noPen=False, lump=0.32, ongo=0.22, ret=0.22,
+           loanRate=0.085, years=5, fees=0, deduct=False, iraRet=0.07, H=20)
+PEN = 0.10
 
-def be(p):
-    def f(r):
-        q=dict(p,loanRate=r)
-        return sim(q,'A')['nw']-sim(q,'B')['nw']
-    lo,hi=0.0,0.5;flo,fhi=f(lo),f(hi)
-    if flo*fhi>0: return None
+
+def pen_at(p, a):
+    return PEN if (not p["noPen"] and a < 59.5) else 0.0
+
+
+def sim(p):
+    X, I, H = p["X"], p["I"], p["H"]
+    g = (1 + p["iraRet"]) ** (1 / 12)
+    n = p["years"] * 12
+    # Scenario A
+    pa = pen_at(p, p["age"])
+    G = X / (1 - p["lump"] - pa)
+    ira = I - G
+    nwA = [ira * (1 - p["ret"])]
+    for m in range(1, H * 12 + 1):
+        ira *= g
+        if m % 12 == 0:
+            nwA.append(ira * (1 - p["ret"]))
+    finA = ira
+    # Scenario B
+    L = X + p["fees"]
+    i = p["loanRate"] / 12
+    P = L / n if i == 0 else L * i / (1 - (1 + i) ** -n)
+    bal = L
+    ira = I
+    nwB = [ira * (1 - p["ret"]) - bal]
+    tg = tp = ti = ts = 0.0
+    for m in range(1, H * 12 + 1):
+        ira *= g
+        it = pay = 0.0
+        if m <= n:
+            it = bal * i
+            pay = min(P, bal + it)
+            bal = bal + it - pay
+        sv = it * p["ongo"] if p["deduct"] else 0.0
+        pn = pen_at(p, p["age"] + (m - 1) / 12)
+        d = max(0.0, (pay - sv) / (1 - p["ongo"] - pn))
+        ira -= d
+        tg += d
+        tp += d * pn
+        ti += it
+        ts += sv
+        if m % 12 == 0:
+            nwB.append(ira * (1 - p["ret"]) - bal)
+    adv = nwB[-1] - nwA[-1]
+    return dict(nwA=nwA, nwB=nwB, finA=finA, finB=ira, adv=adv, G=G, tg=tg, P=P,
+                ti=ti, penA=G * pa, penB=tp, sv=ts,
+                gap=nwB[p["years"]] - nwA[p["years"]])
+
+
+def bisect(f, lo, hi):
+    flo, fhi = f(lo), f(hi)
+    if (flo > 0) == (fhi > 0):
+        return None
     for _ in range(200):
-        mid=(lo+hi)/2;fm=f(mid)
-        if flo*fm<=0: hi=mid
-        else: lo=mid;flo=fm
-    return (lo+hi)/2
+        if hi - lo < 1e-12:
+            break
+        mid = (lo + hi) / 2
+        fm = f(mid)
+        if (fm > 0) == (flo > 0):
+            lo, flo = mid, fm
+        else:
+            hi = mid
+    return (lo + hi) / 2
 
-cases=[("1 defaults",{}),("2 age=62",dict(age=62)),("3 loanRate=.12",dict(loanRate=.12)),
-("4 hiBracket",dict(hiBracket=True,lumpRate=.32)),("5 deduct",dict(deduct=True)),
-("6 combo",dict(fees=1500,age=57,stateRate=.05,H=10,years=7,deduct=True))]
-out=[]
-for name,ov in cases:
-    p=dict(D,**ov);r={s:sim(p,s) for s in 'ABC'}
-    rank=sorted('ABC',key=lambda s:-r[s]['nw'])
-    d=dict(name=name,finalNW={s:r[s]['nw'] for s in 'ABC'},finalIRA={s:r[s]['ira'] for s in 'ABC'},
-      finalTaxable={s:r[s]['tax'] for s in 'ABC'},G=r['A']['G'],P=r['B']['P'],totalLoanInterestB=r['B']['tint'],
-      totalGrossDistributionsC=r['C']['gross'],totalPenaltyC=r['C']['pen'],breakevenRate=be(p),
-      winner=rank[0],diffWinnerMinusRunnerUp=r[rank[0]]['nw']-r[rank[1]]['nw'])
-    if name.startswith("1"): d['yearEndNW']={s:r[s]['series'] for s in 'ABC'}
-    out.append(d)
+
+CASES = [
+    ("defaults", {}),
+    ("lump=0.22", dict(lump=0.22)),
+    ("loanRate=0.12", dict(loanRate=0.12)),
+    ("age50 24% rates", dict(age=50, lump=0.24, ongo=0.24, ret=0.24)),
+    ("years=10", dict(years=10)),
+    ("X=45000 age57.5 deduct", dict(X=45000, age=57.5, years=7, fees=1500, deduct=True,
+                                    lump=0.35, ongo=0.24, ret=0.20, H=12, iraRet=0.06)),
+    ("noPen age50 ret=0.25", dict(noPen=True, age=50, ret=0.25)),
+]
+
+out = []
+for k, (name, ov) in enumerate(CASES, 1):
+    p = dict(DEF)
+    p.update(ov)
+    r = sim(p)
+    adv = r["adv"]
+    bl = bisect(lambda x: sim(dict(p, loanRate=x))["adv"], 0.0, 0.5)
+    bu = bisect(lambda x: sim(dict(p, lump=x))["adv"], 0.0, 0.90 - pen_at(p, p["age"]))
+    out.append(dict(
+        id=k, name=name,
+        afterTaxIRA=dict(A=r["nwA"][-1], B=r["nwB"][-1]),
+        finalIRA=dict(A=r["finA"], B=r["finB"]),
+        adv=adv, winner="B" if adv > 0 else "A", diff=abs(adv), gapAtTerm=r["gap"],
+        G=r["G"], totalGrossB=r["tg"], P=r["P"], totalInterest=r["ti"],
+        penaltyA=r["penA"], penaltyB=r["penB"], savedB=r["sv"],
+        breakevenLoanRate=bl, breakevenLumpRate=bu,
+        yearEndNW=dict(A=r["nwA"], B=r["nwB"])))
+
 import os
-json.dump(out,open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'iwl-crosscheck.json'),'w'),indent=2)
-for d in out:
-    f=d['finalNW'];b=d['breakevenRate']
-    bs='n/a' if b is None else '%.4f'%b
-    print("%-16s A=%9.0f B=%9.0f C=%9.0f BE=%s win=%s diff=%.0f"%(d['name'],f['A'],f['B'],f['C'],bs,d['winner'],d['diffWinnerMinusRunnerUp']))
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "iwl-crosscheck.json"), "w") as f:
+    json.dump(out, f, indent=2)
+
+print("wrote", len(out), "cases")
+print("%2s %3s %10s %10s %9s %8s %8s" % ("id", "win", "NW_A", "NW_B", "diff", "beLoan", "beLump"))
+fmt = lambda v: "null" if v is None else "%.4f" % v
+for o in out:
+    print("%2d %3s %10.0f %10.0f %9.0f %8s %8s" % (
+        o["id"], o["winner"], o["afterTaxIRA"]["A"], o["afterTaxIRA"]["B"], o["diff"],
+        fmt(o["breakevenLoanRate"]), fmt(o["breakevenLumpRate"])))
