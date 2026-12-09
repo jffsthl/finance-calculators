@@ -11,62 +11,80 @@
 <link rel="stylesheet" href="shared.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-:root{--s-a:#eb6834;--s-b:#2a78d6;--bad-soft:#fbe9e7}
-@media (prefers-color-scheme: dark){:root{--s-a:#d95926;--s-b:#3987e5;--bad-soft:#3a1f1d}}
+  @media (min-width:1180px){#beStats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+:root{--s-a:#eb6834;--s-b:#2a78d6;--s-l:#4a3aa7;--bad-soft:#fbe9e7}
+@media (prefers-color-scheme: dark){:root{--s-a:#d95926;--s-b:#3987e5;--s-l:#9085e9;--bad-soft:#3a1f1d}}
 [hidden]{display:none!important}
 .errbox{border:1px solid var(--bad);border-radius:10px;padding:14px 16px;background:var(--surface);color:var(--bad);font-size:14px}
 .warn{border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:0 8px 8px 0;padding:10px 14px;background:var(--surface);color:var(--ink-2);font-size:13.5px;margin:0}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);grid-column:1/-1;min-height:28px}
 .chk input{accent-color:var(--accent);width:16px;height:16px;flex:none}
 .cmp td,.cmp th{white-space:nowrap}
-.verdict{border-left:3px solid var(--accent);background:var(--accent-soft);padding:12px 16px;border-radius:0 8px 8px 0;font-size:14.5px;margin:0}
-.how li,.cav li,.drv li{font-size:13.5px;color:var(--ink-2);margin:0 0 6px;max-width:84ch}
-.how ul,.cav ul,.drv ul{padding-left:18px;margin:8px 0 0}
+.verdict{border-left:3px solid var(--accent);background:var(--accent-soft);padding:14px 18px;border-radius:0 8px 8px 0;font-size:17px;line-height:1.45;margin:0}
+.how li,.cav li,.why li{font-size:14px;color:var(--ink-2);margin:0 0 8px;max-width:84ch}
+.how ul,.cav ul,.why ul{padding-left:18px;margin:8px 0 0}
+.why li b{color:var(--ink)}
+.why .tot{font-size:14.5px;margin:10px 0 0;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.choice{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--bg)}
+.choice h3{margin:0 0 6px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;font-weight:600}
+.choice h3 i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.choice p{margin:0 0 6px;font-size:15px;line-height:1.5}
+.choice p:last-child{color:var(--ink-2);font-size:14px;margin:0}
+.adv summary{font-size:16px}
+.adv .in-adv{margin-top:14px;display:flex;flex-direction:column;gap:18px}
+.adv h3{font-size:14px;margin:0 0 4px}
 .drv table{width:auto;min-width:360px;margin:6px 0 4px}
-.head-in .in{border-color:var(--accent)}
-.head-in .f{justify-content:flex-end}
-.cseg{max-width:440px;margin:4px 0 12px}
+.advin summary{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:2px 0}
+.advin fieldset{margin-top:12px}
 tr.before td{color:var(--ink-2)}
+tr.total td{font-weight:600;border-top:2px solid var(--line)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>IRA Withdrawal vs. Loan</h1>
-    <p>A roof, new windows, a big repair, and the only money is a traditional IRA that you live on. Take it all out in one lump sum, or borrow and pay the loan back with monthly IRA withdrawals? A lump sum can push the year into a higher bracket; small monthly withdrawals usually don't. This compares what is left in the IRA, after tax, at the horizon.</p>
+    <p>You need money for a repair, like a new roof, and the only money you have is in your IRA. You can take it all out at once, or borrow and pay the loan back with smaller withdrawals from the IRA each month. This shows how much is left in the IRA either way.</p>
   </header>
   <div class="layout">
     <aside aria-label="Inputs">
-      <fieldset class="head-in">
-        <legend>Tax rates (federal + state combined)</legend>
-        <div class="f"><label for="lumpRate">Lump-sum withdrawal</label><div class="in"><input id="lumpRate" type="number" inputmode="decimal" min="0" max="65" step="1"><span>%</span></div></div>
-        <div class="f"><label for="ongoRate">Ongoing withdrawals</label><div class="in"><input id="ongoRate" type="number" inputmode="decimal" min="0" max="65" step="1"><span>%</span></div></div>
-        <p class="hint">The lump-sum rate is higher when one big withdrawal pushes the year into a higher bracket. Enter each as federal + state added together (Texas: federal only).</p>
-        <div class="f full"><label for="retRate">Tax rate on the IRA in retirement</label><div class="in"><input id="retRate" type="number" inputmode="decimal" min="0" max="65" step="1"><span>%</span></div></div>
-        <p class="hint" id="retHint"></p>
-      </fieldset>
       <fieldset>
-        <legend>Project &amp; IRA</legend>
+        <legend>Your project and IRA</legend>
         <div class="f"><label for="cost">Project cost</label><div class="in"><span>$</span><input id="cost" type="number" inputmode="decimal" min="0" step="1000"></div></div>
         <div class="f"><label for="ira">IRA balance today</label><div class="in"><span>$</span><input id="ira" type="number" inputmode="decimal" min="0" step="5000"></div></div>
-        <div class="f full"><label for="age">Age today</label><div class="in"><input id="age" type="number" inputmode="decimal" min="18" max="100" step="0.5"><span>yrs</span></div></div>
-        <label class="chk"><input type="checkbox" id="noPen"><span>A penalty exception applies (no 10% penalty)</span></label>
+        <div class="f full"><label for="age">Your age</label><div class="in"><input id="age" type="number" inputmode="decimal" min="18" max="100" step="0.5"><span>yrs</span></div></div>
         <p class="hint" id="penHint"></p>
       </fieldset>
       <fieldset>
-        <legend>Loan</legend>
-        <div class="f"><label for="loanRate">Loan rate (APR)</label><div class="in"><input id="loanRate" type="number" inputmode="decimal" min="0" max="40" step="0.25"><span>%</span></div></div>
-        <div class="f"><label for="loanYrs">Loan term</label><div class="in"><input id="loanYrs" type="number" inputmode="numeric" min="1" max="30" step="1"><span>yrs</span></div></div>
-        <div class="f full"><label for="fees">Loan fees (rolled into the loan)</label><div class="in"><span>$</span><input id="fees" type="number" inputmode="decimal" min="0" step="100"></div></div>
-        <label class="chk"><input type="checkbox" id="deduct"><span>Loan interest is tax-deductible (home equity loan, itemizing)</span></label>
+        <legend>Tax rates (federal + state added together)</legend>
+        <div class="f"><label for="lumpRate">If taken all at once</label><div class="in"><input id="lumpRate" type="number" inputmode="decimal" min="0" max="65" step="1"><span>%</span></div></div>
+        <div class="f"><label for="ongoRate">On monthly withdrawals</label><div class="in"><input id="ongoRate" type="number" inputmode="decimal" min="0" max="65" step="1"><span>%</span></div></div>
+        <p class="hint">A big withdrawal can push you into a higher tax bracket, so the first rate is often higher. Texas has no state income tax.</p>
+      </fieldset>
+      <fieldset>
+        <legend>The loan</legend>
+        <div class="f"><label for="loanRate">Loan interest rate</label><div class="in"><input id="loanRate" type="number" inputmode="decimal" min="0" max="40" step="0.25"><span>%</span></div></div>
+        <div class="f"><label for="loanYrs">Loan length</label><div class="in"><input id="loanYrs" type="number" inputmode="numeric" min="1" max="30" step="1"><span>yrs</span></div></div>
         <p class="hint" id="pmtHint"></p>
       </fieldset>
       <fieldset>
-        <legend>Return &amp; horizon</legend>
-        <div class="f"><label for="iraRet">IRA return / yr</label><div class="in"><input id="iraRet" type="number" inputmode="decimal" min="-10" max="30" step="0.25"><span>%</span></div></div>
-        <div class="f"><label for="horizon">Horizon</label><div class="in"><input id="horizon" type="number" inputmode="numeric" min="1" max="50" step="1"><span>yrs</span></div></div>
-        <p class="hint">The return is an annual effective rate, converted to a monthly rate.</p>
+        <legend>Growth and time</legend>
+        <div class="f"><label for="iraRet">IRA growth per year</label><div class="in"><input id="iraRet" type="number" inputmode="decimal" min="-10" max="30" step="0.25"><span>%</span></div></div>
+        <div class="f"><label for="horizon">Years to compare</label><div class="in"><input id="horizon" type="number" inputmode="numeric" min="1" max="50" step="1"><span>yrs</span></div></div>
+        <p class="hint">Years to compare must be at least as long as the loan.</p>
       </fieldset>
+      <details class="advin" id="advIn">
+        <summary>Advanced settings</summary>
+        <fieldset>
+          <div class="f full"><label for="retRate">Tax rate on the IRA in retirement</label><div class="in"><input id="retRate" type="number" inputmode="decimal" min="0" max="65" step="1"><span>%</span></div></div>
+          <p class="hint" id="retHint"></p>
+          <div class="f full"><label for="fees">Loan fees (added to the loan)</label><div class="in"><span>$</span><input id="fees" type="number" inputmode="decimal" min="0" step="100"></div></div>
+          <label class="chk"><input type="checkbox" id="deduct"><span>Loan interest is tax-deductible (home equity loan, itemizing)</span></label>
+          <label class="chk"><input type="checkbox" id="noPen"><span>A penalty exception applies (no 10% penalty)</span></label>
+        </fieldset>
+      </details>
       <button type="button" class="reset" id="reset">Reset to defaults</button>
     </aside>
     <main aria-live="polite">
@@ -76,58 +94,73 @@ tr.before td{color:var(--ink-2)}
         <p class="verdict" id="verdict"></p>
         <p class="warn" id="warns" hidden></p>
         <section class="panel">
-          <h2>Lump sum vs. loan paid from the IRA</h2>
-          <p class="sub" id="cmpSub"></p>
-          <div class="tbl"><table class="cmp" id="cmp"></table></div>
-        </section>
-        <section class="panel drv">
-          <h2>What drives this</h2>
-          <p class="sub">The gap between the loan (B) and the lump sum (A), split into three parts that add up to the total.</p>
-          <div class="tbl"><table class="cmp" id="drvTbl"></table></div>
-          <ul id="drv"></ul>
+          <h2>Your two choices</h2>
+          <div class="two">
+            <div class="choice"><h3><i style="background:var(--s-a)"></i>Lump sum</h3><p id="lump1"></p><p id="lump2"></p></div>
+            <div class="choice"><h3><i style="background:var(--s-b)"></i>Loan, paid from the IRA</h3><p id="loan1"></p><p id="loan2"></p></div>
+          </div>
         </section>
         <section class="panel">
-          <h2 id="chTitle">IRA balance (pre-tax)</h2>
-          <div class="seg cseg" role="group" aria-label="Chart view">
-            <button type="button" id="vPre" aria-pressed="true">IRA balance (pre-tax)</button>
-            <button type="button" id="vAfter" aria-pressed="false">After-tax, net of loan owed</button>
-          </div>
+          <h2>What's in the IRA, and what you still owe</h2>
           <p class="sub" id="chSub"></p>
-          <div class="chart"><canvas id="c1" role="img" aria-label="Line chart of the IRA balance over time for the lump sum and for the loan paid from the IRA"></canvas></div>
+          <div class="chart"><canvas id="c1" role="img" aria-label="Line chart of the IRA balance for the lump sum, the IRA balance for the loan, and the loan balance still owed"></canvas></div>
+        </section>
+        <section class="panel why">
+          <h2 id="whyTitle">Why</h2>
+          <ul id="why"></ul>
+          <p class="tot" id="whyTot"></p>
         </section>
         <section class="panel">
           <details id="tblWrap">
             <summary>Year by year</summary>
-            <p class="sub" style="margin-top:10px">"Today (before)" is the moment before the project. "Yr 1 start" is the same day, after A's lump sum is taken and B's loan is taken. For each following year the IRA balance is at year end, withdrawals are that year's gross IRA withdrawals, and the loan is the balance owed at year end.</p>
+            <p class="sub" style="margin-top:10px">Dollars in the IRA at the end of each year, before any tax you will owe when you take the rest out. "Taken out" is what comes out of the IRA that year, taxes and penalty included.</p>
             <div class="tbl"><table id="tbl"></table></div>
           </details>
         </section>
-        <section class="panel how">
-          <h2>How it works</h2>
-          <ul>
-            <li><b>Everything comes from the IRA.</b> The client has no outside income to set aside, so both choices are paid for with IRA withdrawals, and the comparison is simply what is left in the IRA, after tax, at the horizon.</li>
-            <li><b>A · Lump sum.</b> Today the client withdraws cost ÷ (1 − lump-sum tax rate − penalty), so that the cost is left after tax and penalty. The rest of the IRA keeps growing.</li>
-            <li><b>B · Loan paid from the IRA.</b> The loan (cost + fees) is a standard amortizing loan at APR ÷ 12 a month. Each month the client withdraws the payment grossed up: payment ÷ (1 − ongoing tax rate − penalty), taken at month end, when the payment is due. The IRA otherwise stays invested.</li>
-            <li><b>Penalty.</b> 10% on a withdrawal made before age 59½. A is judged at today's age; each monthly withdrawal in B is judged at the client's age that month (today's age + months elapsed), so the penalty stops partway through the loan once the client passes 59½. The exception box turns it off for both.</li>
-            <li><b>State tax</b> is folded into the three rates you enter (federal + state combined); there is no separate state input.</li>
-            <li><b>Fees</b> are financed: they are added to the loan, so they raise the payment and the withdrawals in B. A has no loan and no fees.</li>
-            <li><b>Deductible interest.</b> If checked, each month's interest × the ongoing rate lowers that month's tax. The saving stays in the IRA as a smaller withdrawal that same month: withdrawal = (payment − interest × rate) ÷ (1 − rate − penalty).</li>
-            <li><b>Compounding.</b> Monthly simulation. The loan accrues APR ÷ 12. The IRA return is an annual effective rate converted to monthly, so an 8.5% APR loan (0.7083% a month, 8.84% effective) is matched exactly by an 8.84% return.</li>
-            <li><b>Net worth</b> at each year end = IRA × (1 − retirement rate) − the loan balance still owed. At the end of the loan term the loan is zero, so the gap shown there is the gap in after-tax IRAs.</li>
-            <li><b>Breakeven loan rate</b> is the APR at which A and B end level; <b>breakeven lump-sum tax rate</b> is the rate on the lump sum at which they end level. Both are found by bisection on the full model (loan rate 0%–50%, lump-sum rate 0% to 90% less the penalty), and the page says so when there is no breakeven in the range.</li>
-            <li><b>What drives this</b> changes the inputs one at a time, in this order: first the penalty is removed, then the lump-sum rate is set equal to the ongoing rate, and what is left is the loan's interest and fees (net of any deduction) against the IRA return. The three pieces add up exactly to the gap.</li>
-          </ul>
-        </section>
         <section class="panel cav">
-          <h2>Read this before you decide</h2>
+          <h2>Good to know</h2>
           <ul>
-            <li><b>Penalty exceptions.</b> The 10% additional tax (IRC §72(t)) has exceptions (disability, some medical costs, a 72(t) payment series, and others). A home repair is not one of them. Check before you tick the box.</li>
-            <li><b>A constant return hides risk.</b> The loan is a fixed cost; the IRA return is not. If markets fall early, withdrawing monthly while the IRA is down locks in losses.</li>
-            <li><b>The bracket effect is your estimate.</b> The page applies one flat rate to the whole lump sum and one flat rate to every monthly withdrawal. Your real rates depend on your other income that year, Social Security taxation, Medicare surcharges (IRMAA) and similar thresholds.</li>
-            <li><b>Simplifications.</b> Tax rates are flat for the whole horizon. No required minimum distributions are modeled (the page warns when age 73 falls inside the horizon), no state penalty, no estimated-tax timing. The interest deduction is assumed fully usable (you itemize).</li>
+            <li><b>The 10% penalty has few exceptions.</b> Fixing a roof usually isn't one. Check with your tax adviser before using the exception box under Advanced settings.</li>
+            <li><b>Markets don't grow in a straight line.</b> This assumes your IRA grows by the same percentage every year. If markets fall early, taking money out each month hurts more than shown.</li>
+            <li><b>These are estimates.</b> Your real tax rate depends on all of your income that year. Required withdrawals that start around age 73 are not included.</li>
           </ul>
         </section>
-        <p class="note">Estimates for planning, not tax advice. Check the numbers with your CPA.</p>
+        <details class="panel adv" id="advOut">
+          <summary>Advanced: tax and loan details, after-tax view and how it works</summary>
+          <div class="in-adv">
+            <div>
+              <h3>Break-even points</h3>
+              <p class="sub" id="beSub"></p>
+              <section class="stats" id="beStats" aria-label="Break-even points"></section>
+            </div>
+            <div class="drv">
+              <h3>The gap in three parts (after-tax dollars)</h3>
+              <div class="tbl"><table class="cmp" id="drvTbl"></table></div>
+            </div>
+            <div>
+              <h3>After-tax view</h3>
+              <p class="sub" id="atSub"></p>
+              <div class="tbl"><table id="tblAT"></table></div>
+            </div>
+            <div class="how">
+              <h3>How it works</h3>
+              <ul>
+                <li><b>Everything comes from the IRA.</b> There is no outside income, so both choices are paid for with IRA withdrawals. The comparison is the IRA balance at the end, in pre-tax dollars (before the tax you will owe on future withdrawals).</li>
+                <li><b>Lump sum.</b> Today you take out cost ÷ (1 − lump-sum tax rate − penalty), so that the project cost is left after tax and penalty. The rest of the IRA keeps growing.</li>
+                <li><b>Loan paid from the IRA.</b> The loan (cost + fees) is a standard loan that accrues interest at the rate ÷ 12 each month. Each month you take out the payment ÷ (1 − monthly-withdrawal tax rate − penalty), at month end when the payment is due. The rest of the IRA stays invested.</li>
+                <li><b>Penalty.</b> 10% on money taken out before age 59½. The lump sum is judged at today's age; each monthly withdrawal is judged at your age that month, so the penalty stops partway through the loan once you pass 59½. The exception box turns it off for both.</li>
+                <li><b>Taxes.</b> Enter each rate as federal + state added together. There is no separate state input.</li>
+                <li><b>Fees</b> are added to the loan, so they raise the payment and the withdrawals. The lump sum has no loan and no fees.</li>
+                <li><b>Deductible interest.</b> If checked, each month's interest × the monthly-withdrawal tax rate lowers that month's tax, and the saving stays in the IRA as a smaller withdrawal that month.</li>
+                <li><b>Growth.</b> Monthly simulation. The growth rate is an annual rate converted to a monthly rate, so an 8.5% loan (0.7083% a month) is matched exactly by an IRA growing 8.84% a year.</li>
+                <li><b>After-tax view.</b> IRA × (1 − retirement tax rate) − loan still owed. Because the loan is paid off before the end, this is the pre-tax balance times (1 − retirement tax rate), so the winner is the same either way, and the dollar gap differs only by that factor.</li>
+                <li><b>Break-even points</b> are the loan rate, and the lump-sum tax rate, at which the two choices end level. Both are found by bisection on the full model (loan rate 0%–50%, lump-sum rate 0% to 90% less the penalty); the page says so when there is none in the range.</li>
+                <li><b>The three-part gap</b> changes the inputs one at a time: first the penalty is removed, then the lump-sum rate is set equal to the monthly-withdrawal rate, and what is left is the loan's interest and fees (net of any deduction) against the IRA's growth. The three pieces add up exactly to the gap. In the main view they are scaled to pre-tax dollars by dividing by (1 − retirement tax rate).</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+        <p class="note">Estimates for planning, not tax advice. Check the numbers with your tax adviser.</p>
       </div>
     </main>
   </div>
@@ -189,21 +222,70 @@ const IWL = (() => {
     const a = B.final.nw - A.final.nw, winner = a > 0 ? 'B' : 'A', yT = Math.min(Math.round(o.loanYrs), o.H / 12);
     // exact three-way split of B - A: penalty, then the tax-rate difference, then everything else (loan interest and fees vs. the IRA return)
     const g1 = adv({ ...raw, noPen: true }), g2 = adv({ ...raw, noPen: true, lumpRate: raw.ongoRate });
+    // Pre-tax view (what the client sees): the IRA balance at the horizon, less any loan still owed grossed up at the retirement rate.
+    // The horizon is never shorter than the loan, so the loan is repaid and this is exactly the pre-tax IRA balance. Because it equals
+    // after-tax net worth / (1 - retirement rate), the pre-tax winner, gap and breakevens always agree with the after-tax engine.
+    const k = 1 / (1 - o.retRate), left = s => s.final.ira - s.final.loan * k, pa = left(A), pb = left(B), pg = pb - pa;
+    const pre = { A: pa, B: pb, gap: pg, winner: pg > 0 ? 'B' : 'A', scale: k };
+    const decomp = { penalty: a - g1, taxRate: g1 - g2, rest: g2, total: a };
+    const preDecomp = { penalty: decomp.penalty * k, taxRate: decomp.taxRate * k, rest: decomp.rest * k, total: decomp.total * k };
     return { o, A, B, winner, adv: a, diff: Math.abs(a), gapTerm: B.rows[yT].nw - A.rows[yT].nw, yT, beLoan: beLoan(raw), beLump: beLump(raw),
-      decomp: { penalty: a - g1, taxRate: g1 - g2, rest: g2, total: a }, payment: o.P, totalInterest: B.interest };
+      decomp, pre, preDecomp, payment: o.P, totalInterest: B.interest };
   }
-  return { PENALTY, PENALTY_AGE, pmt, mrate, prep, simulate, adv, beLoan, beLump, run };
+  // Chart series, pre-tax dollars. x = months; index 0 holds two points at x = 0 (before the project, then right after it is paid for).
+  function series(r) {
+    const A = r.A, B = r.B, L = B.pre0.loan;
+    return {
+      A: [{ x: 0, y: A.before }, { x: 0, y: A.pre0.ira }, ...A.monthly.map(m => ({ x: m.m, y: m.ira }))],
+      B: [{ x: 0, y: B.before }, { x: 0, y: B.pre0.ira }, ...B.monthly.map(m => ({ x: m.m, y: m.ira }))],
+      L: [{ x: 0, y: 0 }, { x: 0, y: L }, ...B.monthly.map(m => ({ x: m.m, y: Math.max(0, m.loan < 1e-6 ? 0 : m.loan) }))],
+    };
+  }
+  // ---- plain-English text for the client view (pure functions of the run, so the numbers can be tested)
+  const usdT = v => (Math.round(Math.abs(v)) === 0 ? "" : v < 0 ? "−" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US");
+  const ppT = v => (v * 100).toFixed(1).replace(/\.0$/, "") + "%";
+  function story(r) {
+    const o = r.o, A = r.A, B = r.B, d = r.preDecomp, pre = r.pre, H = o.H / 12, yrs = o.n / 12, bd = t => `<b>${t}</b>`;
+    const yTxt = n => n + " year" + (n === 1 ? "" : "s"), who = w => w === 'B' ? "loan" : "lump sum", Who = w => w === 'B' ? "The loan" : "The lump sum";
+    const pen0 = o.penAge(o.age), tie = Math.abs(pre.gap) < 0.5;
+    let penMonths = 0; for (let m = 1; m <= o.n; m++) if (o.penAge(o.age + (m - 1) / 12) > 0) penMonths++;
+    const avgW = B.dist / o.n, netTax = (B.taxPaid - B.saved) / o.n, penAvg = B.penPaid / o.n;
+    const headline = `IRA left after ${yTxt(H)}: Lump sum ${bd(usdT(pre.A))} vs. Loan ${bd(usdT(pre.B))}. ` + (tie ? "The two come out about the same." : `${Who(pre.winner)} leaves you ${bd(usdT(Math.abs(pre.gap)))} more.`);
+    const lumpA = `Take ${usdT(A.gross0)} out now; ${usdT(A.taxPaid)} goes to taxes${pen0 ? `, ${usdT(A.penPaid)} is the 10% early-withdrawal penalty,` : ""} and ${usdT(o.cost)} pays for the project.`;
+    const lumpB = `That leaves ${usdT(o.ira - A.gross0)} in the IRA to keep growing.`;
+    const loanA = `Borrow ${usdT(o.cost)}${o.fees ? ` (plus ${usdT(o.fees)} in fees)` : ""} and take about ${usdT(avgW)} a month out of the IRA for ${yTxt(yrs)} to make the ${usdT(o.P)} payment; about ${usdT(netTax)} of each goes to taxes${pen0 ? ` and ${usdT(penAvg)} to the penalty${penMonths < o.n ? " (the penalty stops once you turn 59½)" : ""}` : ""}.`;
+    const loanB = `The full ${usdT(o.ira)} stays invested while you pay, and the loan interest adds up to ${usdT(B.interest)}.` + (o.deduct ? " The interest tax deduction lowers each withdrawal." : "");
+    const side = (v, loanWord, lumpWord) => Math.abs(v) < 0.5 ? "this makes no difference" : v > 0 ? `${loanWord} about ${bd(usdT(v))}` : `${lumpWord} about ${bd(usdT(-v))}`;
+    const gapPts = o.lumpRate - o.ongoRate, why = [];
+    why.push(Math.abs(gapPts) < 1e-9
+      ? `<b>Taxes on a big withdrawal.</b> Taking it all at once is taxed at ${ppT(o.lumpRate)}, the same as taking it monthly, so this makes no difference.`
+      : `<b>Taxes on a big withdrawal.</b> Taking ${usdT(A.gross0)} at once is taxed at ${ppT(o.lumpRate)}; the same money taken a little each month is taxed at ${ppT(o.ongoRate)}. On this piece alone, ${side(d.taxRate, "the loan comes out ahead by", "the lump sum comes out ahead by")}.`);
+    why.push(pen0
+      ? `<b>The penalty if you're under 59½.</b> Money taken out before 59½ costs an extra 10%: ${usdT(A.penPaid)} on the lump sum and ${usdT(B.penPaid)} on the monthly withdrawals. Paying the penalty also takes out extra money that would have kept growing. On this piece alone, ${side(d.penalty, "the loan comes out ahead by", "the lump sum comes out ahead by")}.`
+      : `<b>The penalty if you're under 59½.</b> ${o.noPen ? "You marked an exception, so there is no penalty." : "You're 59½ or older, so there is no penalty."} This part makes no difference.`);
+    why.push(`<b>Loan interest vs. what the IRA earns.</b> The loan charges ${ppT(o.loanRate)} a year${o.fees ? ` and ${usdT(o.fees)} in fees` : ""}, ${usdT(B.interest)} in interest in all${o.deduct ? " (a little less after the tax deduction)" : ""}. Your IRA is assumed to earn ${ppT(o.iraRet)} a year. On this piece alone, ${side(d.rest, "the loan comes out ahead by", "the lump sum comes out ahead by")}.` +
+      (Math.abs(o.retRate - o.ongoRate) > 1e-9 ? " (This piece also includes your retirement tax rate being different from the tax rate on monthly withdrawals.)" : ""));
+    const total = tie ? "Added together, the two choices come out about the same." : `Added together: ${who(pre.winner)} leaves you ${bd(usdT(Math.abs(pre.gap)))} more.`;
+    const cards = [
+      { k: "IRA left, lump sum", v: usdT(pre.A), d: `after ${yTxt(H)} · ${usdT(A.gross0)} taken out today` },
+      { k: "IRA left, loan", v: usdT(pre.B), d: `after ${yTxt(H)} · ${usdT(B.dist)} taken out over ${yTxt(yrs)}` },
+      { k: "Better choice", v: tie ? "Even" : (pre.winner === 'B' ? "Loan" : "Lump sum"), d: tie ? "about the same" : `leaves you ${usdT(Math.abs(pre.gap))} more in the IRA` },
+      { k: "Loan payment", v: usdT(o.P) + " / mo", d: `for ${yTxt(yrs)} · ${usdT(B.interest)} total interest` },
+    ];
+    return { headline, lump: [lumpA, lumpB], loan: [loanA, loanB], why, total, cards, whyTitle: tie ? "Why they come out about the same" : `Why the ${who(pre.winner)} comes out ahead`,
+      nums: { take: A.gross0, tax: A.taxPaid, penalty: A.penPaid, cost: o.cost, monthly: avgW, payment: o.P, taxPerMonth: netTax, penaltyPerMonth: penAvg, penMonths } };
+  }
+  return { PENALTY, PENALTY_AGE, pmt, mrate, prep, simulate, adv, beLoan, beLump, run, series, story };
 })();
 // IWL ENGINE END
 if (typeof document !== "undefined") {
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const usd = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const usd = v => (Math.round(Math.abs(v)) === 0 ? "" : v < 0 ? "−" : "") + "$" + Math.abs(Math.round(v)).toLocaleString("en-US");
 const usd2 = v => (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const usdK = v => Math.abs(v) >= 1e6 ? (v < 0 ? "−" : "") + "$" + +(Math.abs(v) / 1e6).toFixed(2) + "M" : Math.abs(v) >= 1000 ? (v < 0 ? "−" : "") + "$" + +(Math.abs(v) / 1000).toFixed(0) + "k" : "$" + Math.round(v);
 const pct = (v, d = 2) => (v * 100).toFixed(d) + "%";
 const pp = v => (v * 100).toFixed(1).replace(/\.0$/, "") + "%";
-const NAMES = { A: "A · Lump sum", B: "B · Loan paid from IRA" }, SHORT = { A: "Lump sum", B: "Loan paid from the IRA" };
 const KEY = "calc-ira-withdrawal-vs-loan-v2";
 const DEFAULTS = { cost: 30000, ira: 150000, age: 65, noPen: false, lumpRate: 32, ongoRate: 22, retRate: 22, rAuto: true, loanRate: 8.5, loanYrs: 5, fees: 0, deduct: false, iraRet: 7, horizon: 20 };
 const NUM = ["cost", "ira", "age", "lumpRate", "ongoRate", "retRate", "loanRate", "loanYrs", "fees", "iraRet", "horizon"], CHK = ["noPen", "deduct"];
@@ -224,94 +306,62 @@ function opts() {
     loanRate: S.loanRate / 100, loanYrs: Math.round(S.loanYrs), fees: S.fees || 0, deduct: S.deduct, iraRet: S.iraRet / 100, horizon: Math.round(S.horizon) };
 }
 const stat = (k, v, d) => `<div class="stat"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span></div>`;
-let c1;
+let c1, lastR;
 function render() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   const errs = [], o = opts();
   if (!(o.cost > 0)) errs.push("Enter a project cost above $0.");
   if (!(o.ira >= 0)) errs.push("The IRA balance can't be negative.");
   if (!(o.age >= 18 && o.age <= 100)) errs.push("Enter an age from 18 to 100.");
-  if (!(S.lumpRate >= 0 && S.lumpRate <= 65) || !(S.ongoRate >= 0 && S.ongoRate <= 65)) errs.push("The lump-sum and ongoing tax rates must each be 0–65%.");
-  if (!(S.retRate >= 0 && S.retRate <= 65)) errs.push("The retirement tax rate must be 0–65%.");
-  if (!(S.loanRate >= 0 && S.loanRate <= 40)) errs.push("Enter a loan rate from 0% to 40%.");
-  if (!(o.loanYrs >= 1 && o.loanYrs <= 30)) errs.push("The loan term should be 1 to 30 years.");
+  if (!(S.lumpRate >= 0 && S.lumpRate <= 65) || !(S.ongoRate >= 0 && S.ongoRate <= 65)) errs.push("The two tax rates must each be between 0% and 65%.");
+  if (!(S.retRate >= 0 && S.retRate <= 65)) errs.push("The retirement tax rate must be between 0% and 65%.");
+  if (!(S.loanRate >= 0 && S.loanRate <= 40)) errs.push("Enter a loan interest rate from 0% to 40%.");
+  if (!(o.loanYrs >= 1 && o.loanYrs <= 30)) errs.push("The loan length should be 1 to 30 years.");
   if (!(o.fees >= 0)) errs.push("Loan fees can't be negative.");
-  if (!(S.iraRet >= -10 && S.iraRet <= 30)) errs.push("The IRA return should be −10% to 30%.");
-  if (!(o.horizon >= 1 && o.horizon <= 50)) errs.push("The horizon should be 1 to 50 years.");
-  else if (o.loanYrs >= 1 && o.horizon < o.loanYrs) errs.push(`The horizon (${o.horizon} yrs) must be at least the loan term (${o.loanYrs} yrs).`);
+  if (!(S.iraRet >= -10 && S.iraRet <= 30)) errs.push("IRA growth should be between −10% and 30% a year.");
+  if (!(o.horizon >= 1 && o.horizon <= 50)) errs.push("Years to compare should be 1 to 50.");
+  else if (o.loanYrs >= 1 && o.horizon < o.loanYrs) errs.push(`Years to compare (${o.horizon}) must be at least the loan length (${o.loanYrs}).`);
   const pen0 = (!o.noPen && o.age < IWL.PENALTY_AGE) ? IWL.PENALTY : 0;
   if (!errs.length && (o.lumpRate + pen0 >= 0.95 || o.ongoRate + pen0 >= 0.95)) errs.push("A tax rate plus the penalty must be under 95%.");
   if (errs.length) { $("errs").innerHTML = `<div class="errbox" role="alert">${errs.join(" ")}</div>`; $("content").hidden = true; return; }
   $("errs").innerHTML = ""; $("content").hidden = false;
-  const r = IWL.run(o), p = r.o, A = r.A, B = r.B, H = o.horizon;
+  const r = IWL.run(o), p = r.o, A = r.A, B = r.B, H = o.horizon, T = IWL.story(r);
   const penMonths = Array.from({ length: p.n }, (_, k) => p.penAge(o.age + k / 12) > 0).filter(Boolean).length;
-  $("retHint").textContent = S.rAuto ? "Follows the ongoing rate until you change it." : S.retRate === S.ongoRate ? "Same as the ongoing rate." : "Set separately from the ongoing rate.";
-  $("penHint").textContent = o.noPen ? "No 10% penalty in either choice." : o.age < 59.5 ? `10% penalty on A's lump sum, and on ${penMonths} of B's ${p.n} monthly withdrawals (until you pass 59½).` : "You are past 59½, so there is no penalty.";
-  $("pmtHint").innerHTML = `Payment <b>${usd2(r.payment)}</b>/mo on ${usd(p.principal)}${o.fees ? " (cost + fees)" : ""} · total interest ${usd(r.totalInterest)}.`;
+  $("retHint").textContent = S.rAuto ? "Follows the monthly-withdrawal rate until you change it." : S.retRate === S.ongoRate ? "Same as the monthly-withdrawal rate." : "Set separately from the monthly-withdrawal rate.";
+  $("penHint").textContent = o.noPen ? "No 10% early-withdrawal penalty (you marked an exception)." : o.age < 59.5 ? `Under 59½, a 10% early-withdrawal penalty applies. It would apply to the lump sum and to ${penMonths} of the ${p.n} monthly withdrawals.` : "You are 59½ or older, so there is no early-withdrawal penalty.";
+  $("pmtHint").innerHTML = `Loan payment: <b>${usd(r.payment)}</b> a month on ${usd(p.principal)}${o.fees ? " (cost + fees)" : ""}.`;
   const warns = [];
-  if (A.gross0 > o.ira) warns.push(`The lump sum needs ${usd(A.gross0)}, more than the ${usd(o.ira)} IRA balance; the IRA goes negative in A.`);
-  if (B.minIra < 0) warns.push("B's withdrawals exceed the IRA balance at some point.");
-  if (o.age + H >= 73) warns.push("Required minimum distributions (age 73+) start within the horizon and are not modeled.");
-  if (o.lumpRate < o.ongoRate) warns.push("The lump-sum rate is below the ongoing rate, which is unusual.");
+  if (A.gross0 > o.ira) warns.push(`The lump sum needs ${usd(A.gross0)}, more than the ${usd(o.ira)} in the IRA.`);
+  if (B.minIra < 0) warns.push("The monthly withdrawals would take more than the IRA holds at some point.");
+  if (o.age + H >= 73) warns.push("Around age 73 the IRS requires withdrawals from an IRA. Those are not included here.");
+  if (o.lumpRate < o.ongoRate) warns.push("The rate for taking it all at once is lower than the monthly rate, which is unusual.");
   $("warns").hidden = !warns.length; $("warns").innerHTML = warns.join(" ");
-  const W = r.winner, L = W === "A" ? "B" : "A", bl = r.beLoan, bu = r.beLump;
-  const blTxt = bl.bound ? "none" : pct(bl.r), buTxt = bu.bound ? "none" : pct(bu.r);
-  $("stats").innerHTML = [
-    stat("Winner", `${W} · ${usd(r.diff)}`, `${SHORT[W]} ends with ${usd(r.diff)} more in the after-tax IRA at ${H} yrs`),
-    stat("Breakeven loan rate", blTxt, bl.bound === "A" ? "none in 0–50%: the lump sum wins even with a free loan" : bl.bound === "B" ? "none in 0–50%: the loan wins at any rate up to 50%" : `A = B here · you entered ${pct(o.loanRate)}`),
-    stat("Breakeven lump-sum tax rate", buTxt, bu.bound === "B" ? "none: the loan wins even if the lump sum were taxed at 0%" : bu.bound === "A" ? "none: the lump sum wins at any rate in range" : `A = B here · you entered ${pp(o.lumpRate)}`),
-    stat("Total gross withdrawals", `${usd(A.dist)} / ${usd(B.dist)}`, "A lump sum / B loan paid from the IRA"),
-  ].join("");
-  const gapT = r.gapTerm;
-  $("verdict").innerHTML = `<b>${NAMES[W]}</b> comes out <b>${usd(r.diff)}</b> ahead in the after-tax IRA after ${H} years (A ${usd(A.final.nw)}, B ${usd(B.final.nw)}). ` +
-    (bl.bound ? "" : o.loanRate < bl.r ? `The loan wins at any APR below ${pct(bl.r)}. ` : `The lump sum wins once the APR is above ${pct(bl.r)}. `) +
-    (bu.bound ? "" : o.lumpRate > bu.r ? `The loan wins when the lump sum is taxed above ${pp(bu.r)}. ` : `The lump sum wins unless it is taxed above ${pp(bu.r)}. `) +
-    `At the end of the ${p.n / 12}-year loan the gap is ${usd(Math.abs(gapT))} in favor of ${gapT >= 0 ? "B (the loan)" : "A (the lump sum)"}.`;
-  $("cmpSub").textContent = `Project ${usd(o.cost)}${o.fees ? ` + ${usd(o.fees)} fees` : ""} · ${p.n} monthly payments of ${usd2(r.payment)} · both paid from a ${usd(o.ira)} IRA.`;
-  const dash = v => v ? usd(v) : "—", dif = (a, b, f = usd) => f(b - a);
-  const row = (k, f, a, b, d) => `<tr><td>${k}</td><td>${f(a)}</td><td>${f(b)}</td><td>${d === undefined ? "" : d}</td></tr>`;
-  const ratio = (a, b) => dif(a, b);
-  const A1 = A.rows[r.yT], B1 = B.rows[r.yT];
-  $("cmp").innerHTML = `<thead><tr><th></th><th>${NAMES.A}</th><th>${NAMES.B}</th><th>B − A</th></tr></thead><tbody>` +
-    row("Gross IRA withdrawals", usd, A.dist, B.dist, ratio(A.dist, B.dist)) +
-    row("Income tax on the withdrawals", dash, A.taxPaid, B.taxPaid, ratio(A.taxPaid, B.taxPaid)) +
-    row("10% penalty", dash, A.penPaid, B.penPaid, ratio(A.penPaid, B.penPaid)) +
-    row("Loan interest paid", dash, A.interest, B.interest, "") +
-    row("Interest deduction saving (stays in the IRA)", dash, A.saved, B.saved, "") +
-    row(`After-tax IRA, end of loan term (yr ${r.yT})`, usd, A1.nw, B1.nw, `${usd(B1.nw - A1.nw)}`) +
-    row(`IRA at ${H} yrs (pre-tax)`, usd, A.final.ira, B.final.ira, ratio(A.final.ira, B.final.ira)) +
-    `<tr class="mark"><td>After-tax IRA at ${H} yrs (× ${pp(1 - o.retRate)})</td><td>${usd(A.final.nw)}${W === "A" ? " ✓" : ""}</td><td>${usd(B.final.nw)}${W === "B" ? " ✓" : ""}</td><td>${usd(r.adv)}</td></tr></tbody>`;
-  drivers(r, o, pen0);
-  lastR = r; draw(r);
-  table(r);
+  // main view
+  $("stats").innerHTML = T.cards.map(c => stat(c.k, c.v, c.d)).join("");
+  $("verdict").innerHTML = T.headline;
+  $("lump1").textContent = T.lump[0]; $("lump2").textContent = T.lump[1]; $("loan1").textContent = T.loan[0]; $("loan2").textContent = T.loan[1];
+  $("whyTitle").textContent = T.whyTitle; $("why").innerHTML = T.why.map(x => `<li>${x}</li>`).join(""); $("whyTot").innerHTML = T.total;
+  $("chSub").innerHTML = `Dollars in the IRA, month by month, before any tax you will owe when you take the rest out. The IRA starts at ${usd(A.before)}. With the lump sum it drops right away to ${usd(A.pre0.ira)}. With the loan it stays at ${usd(B.pre0.ira)}, but you take out ${usd(B.dist / p.n)} a month to pay the loan, so it grows more slowly until the loan is paid off (dashed line). The purple line is the loan you still owe.`;
+  // advanced
+  advanced(r, o);
+  lastR = r; draw(r); table(r); tableAT(r);
 }
-function drivers(r, o, pen0) {
-  const d = r.decomp, sg = v => (v >= 0 ? "+" : "−") + usd(Math.abs(v)), effLoan = Math.pow(1 + o.loanRate / 12, 12) - 1;
-  $("drvTbl").innerHTML = `<thead><tr><th>B − A, after-tax IRA at ${o.horizon} yrs</th><th>Effect</th></tr></thead><tbody>` +
-    `<tr><td>Tax-rate difference (${pp(o.lumpRate)} lump sum vs. ${pp(o.ongoRate)} ongoing)</td><td>${sg(d.taxRate)}</td></tr>` +
+function advanced(r, o) {
+  const bl = r.beLoan, bu = r.beLump, d = r.decomp, sg = v => (v >= 0 ? "+" : "−") + usd(Math.abs(v));
+  const blTxt = bl.bound ? "none" : pct(bl.r), buTxt = bu.bound ? "none" : pp(bu.r);
+  $("beSub").textContent = "The loan interest rate, and the tax rate on the lump sum, at which the lump sum and the loan leave exactly the same amount in the IRA. Found by trial and error on the full model.";
+  $("beStats").innerHTML = [
+    stat("Break-even loan rate", blTxt, bl.bound === 'A' ? "none between 0% and 50%: the lump sum wins even with a free loan" : bl.bound === 'B' ? "none between 0% and 50%: the loan wins at any rate up to 50%" : `the loan wins below this · you entered ${pct(o.loanRate)}`),
+    stat("Break-even lump-sum tax rate", buTxt, bu.bound === 'B' ? "none: the loan wins even if the lump sum were taxed at 0%" : bu.bound === 'A' ? "none: the lump sum wins at any rate in range" : `the loan wins above this · you entered ${pp(o.lumpRate)}`),
+  ].join("");
+  $("drvTbl").innerHTML = `<thead><tr><th>Loan minus lump sum</th><th>Effect</th></tr></thead><tbody>` +
+    `<tr><td>Tax-rate difference (${pp(o.lumpRate)} vs. ${pp(o.ongoRate)})</td><td>${sg(d.taxRate)}</td></tr>` +
     `<tr><td>10% early-withdrawal penalty</td><td>${sg(d.penalty)}</td></tr>` +
-    `<tr><td>Loan interest${o.fees ? " and fees" : ""}${o.deduct ? " (net of the deduction)" : ""} vs. the IRA return</td><td>${sg(d.rest)}</td></tr>` +
-    `<tr class="mark"><td>Total (positive = the loan wins)</td><td>${sg(d.total)}</td></tr></tbody>`;
-  const L = [], gap = o.lumpRate - o.ongoRate;
-  if (Math.abs(gap) < 1e-9) L.push("<b>Tax-rate difference.</b> The lump sum and the monthly withdrawals are taxed at the same rate, so the tax-rate difference is zero and the choice comes down to the loan against your IRA return" + (pen0 ? " and the penalty." : "."));
-  else if (gap > 0) L.push(`<b>Tax-rate difference.</b> The lump sum is taxed at ${pp(o.lumpRate)}; the same money withdrawn month by month is taxed at ${pp(o.ongoRate)}. That ${(gap * 100).toFixed(1).replace(/\.0$/, "")}-point gap is worth about <b>${usd(Math.abs(d.taxRate))}</b> at the horizon, in favor of the loan. Every extra point on the lump sum adds to it.`);
-  else L.push(`<b>Tax-rate difference.</b> The lump sum is taxed at ${pp(o.lumpRate)}, below the ${pp(o.ongoRate)} on monthly withdrawals, which favors the lump sum by about <b>${usd(Math.abs(d.taxRate))}</b>.`);
-  if (pen0) L.push(`<b>Penalty.</b> Under 59½ the lump sum pays 10% on ${usd(r.A.gross0)}, and the loan pays it on each withdrawal made before 59½: ${usd(r.A.penPaid)} for A, ${usd(r.B.penPaid)} for B. Net effect on the gap: ${sg(d.penalty)}.`);
-  else L.push(o.noPen ? "<b>Penalty.</b> None (exception checked)." : "<b>Penalty.</b> None, because the client is past 59½.");
-  L.push(`<b>Loan vs. return.</b> The loan costs ${pct(o.loanRate)} APR (${pct(effLoan)} effective)${o.deduct ? `, less the interest deduction at ${pp(o.ongoRate)}` : ""}${o.fees ? `, plus ${usd(o.fees)} of financed fees` : ""}. The money left in the IRA earns ${pct(o.iraRet)}. ${effLoan * (o.deduct ? 1 - o.ongoRate : 1) > o.iraRet ? "Borrowing costs more than the IRA earns, which favors the lump sum" : "The IRA earns more than the loan costs, which favors borrowing"}: ${sg(d.rest)} on this piece${Math.abs(o.retRate - o.ongoRate) > 1e-9 ? " (it also includes the gap between the retirement rate and the ongoing rate)" : ""}.`);
-  const big = [["tax-rate difference", d.taxRate], ["penalty", d.penalty], ["loan interest vs. return", d.rest]].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-  L.push(`<b>Biggest piece:</b> the ${big[0]}.`);
-  $("drv").innerHTML = L.map(x => `<li>${x}</li>`).join("");
+    `<tr><td>Loan interest${o.fees ? " and fees" : ""}${o.deduct ? " (net of the deduction)" : ""} vs. IRA growth</td><td>${sg(d.rest)}</td></tr>` +
+    `<tr class="mark"><td>Total (positive = the loan comes out ahead)</td><td>${sg(d.total)}</td></tr></tbody>`;
+  $("atSub").innerHTML = `If you also count the tax you expect to pay on what is left (${pp(o.retRate)} in retirement), after ${o.horizon} years the lump sum is worth <b>${usd(r.A.final.nw)}</b> and the loan <b>${usd(r.B.final.nw)}</b>, a gap of ${usd(Math.abs(r.adv))} in favor of the ${r.adv > 0 ? "loan" : "lump sum"}. The loan balance is subtracted while it is still owed.`;
 }
 const FF = '"Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif';
-// The chart is plotted monthly. Index 0 holds two points at the same x: "Today, before the project" and, just after, the moment the project is paid for; index k = end of month k.
-function series(r, view) {
-  const o = r.o, rr = o.retRate;
-  const conv = (path, x) => view === "pre" ? x.ira : x.ira * (1 - rr) - x.loan;
-  const out = {};
-  for (const k of ["A", "B"]) { const s = r[k]; out[k] = [{ x: 0, y: conv(k, { ira: s.before, loan: 0 }) }, { x: 0, y: conv(k, s.pre0) }, ...s.monthly.map(x => ({ x: x.m, y: conv(k, x) }))]; }
-  return out;
-}
 const termLine = { id: "termLine", afterDatasetsDraw(ch) {
   const n = ch.$termN, xs = ch.scales.x; if (n == null) return;
   const px = xs.getPixelForValue(n); if (px < xs.left || px > xs.right) return;
@@ -322,46 +372,42 @@ const termLine = { id: "termLine", afterDatasetsDraw(ch) {
   c.textAlign = right ? "right" : "left"; c.textBaseline = "top"; c.fillText(txt, right ? px - 6 : px + 6, top + 4);
   c.restore();
 } };
-function xLabel(x) {   // x is the index: 0 = today, 1.. = end of month 1..
-  if (x === 0) return "Today";
-  return x % 12 === 0 ? "Yr " + x / 12 : "";
-}
+function xLabel(x) { return x === 0 ? "Today" : x % 12 === 0 ? "Yr " + x / 12 : ""; }
 function draw(r) {
   if (typeof Chart === "undefined") return;
-  const pre = view === "pre", o = r.o, S = series(r, view), line = css("--line"), muted = css("--muted"), ink2 = css("--ink-2");
-  const N = o.H;   // last index = end of month H (index 0 = today)
-  const yrs = Array.from({ length: o.horizon + 1 }, (_, k) => 12 * k);   // 0 = today (before and just after the project), then each year end
-  const ds = (l, d, c) => ({ label: l, data: d, borderColor: c, backgroundColor: c, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4 });
-  $("chTitle").textContent = pre ? "IRA balance (pre-tax)" : "After-tax IRA, net of any loan owed";
-  $("chSub").innerHTML = pre
-    ? `Pre-tax IRA balance, month by month. "Today (before)" is the balance before the project (${usd(r.A.before)}). A then takes its lump sum at once, so its line drops vertically: ${usd(r.A.before)} → ${usd(r.A.pre0.ira)}. B keeps the full balance but pays the loan with a withdrawal every month, so its line grows more slowly (it can flatten or dip) until the loan ends at the dashed line. The y-axis starts at $0.`
-    : `IRA × (1 − retirement tax rate of ${pp(o.retRate)}) − the loan balance still owed, month by month. "Today (before)" is before the project (${usd(o.ira)} × ${pp(1 - o.retRate)} = ${usd(o.ira * (1 - o.retRate))}). At the next point A has taken its lump sum, and B owes the loan. After the loan is repaid at the dashed line, B's line is simply the after-tax IRA. The y-axis starts at $0.`;
-  const lbl = (x, di) => { const i = Math.round(x); return i === 0 ? (di === 0 ? "Today, before the project" : "Today, after the project is paid for") : "End of month " + i + " (year " + Math.ceil(i / 12) + ")"; };
+  const o = r.o, S3 = IWL.series(r), line = css("--line"), muted = css("--muted"), ink2 = css("--ink-2");
+  const yrs = Array.from({ length: o.horizon + 1 }, (_, k) => 12 * k);
+  const ds = (l, d, c, extra) => ({ label: l, data: d, borderColor: c, backgroundColor: c, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4, ...extra });
+  const lbl = (x, di) => { const i = Math.round(x); return i === 0 ? (di === 0 ? "Today, before the project" : "Today, project paid for") : "End of month " + i + " (year " + Math.ceil(i / 12) + ")"; };
   if (c1) c1.destroy();
-  c1 = new Chart($("c1"), { type: "line", data: { datasets: [ds(NAMES.A, S.A, css("--s-a")), ds(NAMES.B, S.B, css("--s-b"))] }, plugins: [termLine],
+  c1 = new Chart($("c1"), { type: "line", data: { datasets: [ds("IRA, lump sum", S3.A, css("--s-a")), ds("IRA, loan", S3.B, css("--s-b")), ds("Loan still owed", S3.L, css("--s-l"), { borderDash: [7, 4], borderWidth: 2 })] }, plugins: [termLine],
     options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
       plugins: { legend: { position: "top", align: "start", labels: { color: ink2, boxWidth: 12, boxHeight: 12, font: { family: FF, size: 12.5 } } },
         tooltip: { backgroundColor: css("--surface"), titleColor: css("--ink"), bodyColor: ink2, borderColor: line, borderWidth: 1, padding: 10, callbacks: { title: items => lbl(items[0].parsed.x, items[0].dataIndex), label: c => ` ${c.dataset.label}: ${usd(c.parsed.y)}` } } },
-      scales: { x: { type: "linear", min: 0, max: N, afterBuildTicks: sc => { sc.ticks = yrs.map(v => ({ value: v })); },
+      scales: { x: { type: "linear", min: 0, max: o.H, afterBuildTicks: sc => { sc.ticks = yrs.map(v => ({ value: v })); },
           grid: { display: false }, border: { color: line }, ticks: { color: muted, maxRotation: 0, autoSkip: false, callback(v) { const st = this.width < 420 ? 5 : this.width < 720 ? 2 : 1; return (v % 12 === 0 && (v / 12) % st === 0) ? xLabel(v) : ""; } } },
         y: { min: 0, grid: { color: line }, border: { display: false }, ticks: { color: muted, callback: v => usdK(v), maxTicksLimit: 7 } } } } });
   c1.$termN = o.n; c1.$termLabel = `Loan paid off (yr ${o.n / 12})`; c1.update("none");
 }
-let view = "pre";
-$("vPre").onclick = () => { view = "pre"; toggleView(); };
-$("vAfter").onclick = () => { view = "after"; toggleView(); };
-function toggleView() { $("vPre").setAttribute("aria-pressed", view === "pre"); $("vAfter").setAttribute("aria-pressed", view !== "pre"); if (lastR) draw(lastR); }
-let lastR;
+const dash0 = v => v ? usd(v) : "—";
 function table(r) {
   const A = r.A, B = r.B;
-  const head = `<thead><tr><th>Year</th><th>A IRA (pre-tax)</th><th>A withdrawals</th><th>A loan</th><th>A after tax, net of loan</th><th>B IRA (pre-tax)</th><th>B withdrawals</th><th>B loan owed</th><th>B after tax, net of loan</th><th>B − A after tax</th></tr></thead><tbody>`;
-  const before = `<tr class="before"><td>Today (before)</td><td>${usd(A.before)}</td><td>—</td><td>—</td><td>${usd(A.before * (1 - r.o.retRate))}</td><td>${usd(B.before)}</td><td>—</td><td>—</td><td>${usd(B.before * (1 - r.o.retRate))}</td><td>${usd(0)}</td></tr>`;
-  const start = `<tr><td>Yr 1 start</td><td>${usd(A.pre0.ira)}</td><td>${usd(A.gross0)}</td><td>${usd(0)}</td><td>${usd(A.pre0.ira * (1 - r.o.retRate))}</td><td>${usd(B.pre0.ira)}</td><td>${usd(0)}</td><td>${usd(B.pre0.loan)}</td><td>${usd(B.pre0.ira * (1 - r.o.retRate) - B.pre0.loan)}</td><td>${usd((B.pre0.ira * (1 - r.o.retRate) - B.pre0.loan) - A.pre0.ira * (1 - r.o.retRate))}</td></tr>`;
-  const body = A.rows.slice(1).map((a, k) => { const y = k + 1, b = B.rows[y]; return `<tr${y === r.yT ? ' class="mark"' : ""}><td>Yr ${y}${y === r.yT ? " (loan end)" : ""}</td><td>${usd(a.ira)}</td><td>${dash0(A.yrDist[k])}</td><td>${usd(0)}</td><td>${usd(a.nw)}</td><td>${usd(b.ira)}</td><td>${dash0(B.yrDist[k])}</td><td>${usd(b.loan)}</td><td>${usd(b.nw)}</td><td>${usd(b.nw - a.nw)}</td></tr>`; }).join("");
-  const tot = `<tr class="total"><td>Total withdrawals</td><td></td><td>${usd(A.gross0 + A.yrDist.reduce((s, v) => s + v, 0))}</td><td></td><td></td><td></td><td>${usd(B.yrDist.reduce((s, v) => s + v, 0))}</td><td></td><td></td><td></td></tr>`;
-  $("tbl").innerHTML = head + before + start + body + tot + `</tbody>`;
+  const head = `<thead><tr><th>Year</th><th>IRA (lump sum)</th><th>IRA (loan)</th><th>Loan still owed</th><th>Taken out, lump sum</th><th>Taken out, loan</th></tr></thead><tbody>`;
+  const rows = [`<tr class="before"><td>Today (before the project)</td><td>${usd(A.before)}</td><td>${usd(B.before)}</td><td>—</td><td>—</td><td>—</td></tr>`,
+    `<tr><td>Today (project paid for)</td><td>${usd(A.pre0.ira)}</td><td>${usd(B.pre0.ira)}</td><td>${usd(B.pre0.loan)}</td><td>${usd(A.gross0)}</td><td>—</td></tr>`];
+  A.rows.slice(1).forEach((a, k) => { const y = k + 1, b = B.rows[y];
+    rows.push(`<tr${y === r.yT ? ' class="mark"' : ""}><td>Year ${y}${y === r.yT ? " (loan paid off)" : ""}</td><td>${usd(a.ira)}</td><td>${usd(b.ira)}</td><td>${usd(b.loan)}</td><td>${dash0(A.yrDist[k])}</td><td>${dash0(B.yrDist[k])}</td></tr>`); });
+  rows.push(`<tr class="total"><td>Total taken out</td><td></td><td></td><td></td><td>${usd(A.dist)}</td><td>${usd(B.dist)}</td></tr>`);
+  $("tbl").innerHTML = head + rows.join("") + `</tbody>`;
 }
-const dash0 = v => v ? usd(v) : "—";
+function tableAT(r) {
+  const A = r.A, B = r.B, k = 1 - r.o.retRate;
+  const head = `<thead><tr><th>Year</th><th>Lump sum, after tax</th><th>Loan, after tax and net of loan owed</th><th>Loan minus lump sum</th></tr></thead><tbody>`;
+  const rows = [`<tr class="before"><td>Today (before the project)</td><td>${usd(A.before * k)}</td><td>${usd(B.before * k)}</td><td>${usd(0)}</td></tr>`,
+    `<tr><td>Today (project paid for)</td><td>${usd(A.pre0.ira * k)}</td><td>${usd(B.pre0.ira * k - B.pre0.loan)}</td><td>${usd(B.pre0.ira * k - B.pre0.loan - A.pre0.ira * k)}</td></tr>`];
+  A.rows.slice(1).forEach((a, i) => { const y = i + 1, b = B.rows[y]; rows.push(`<tr${y === r.yT ? ' class="mark"' : ""}><td>Year ${y}${y === r.yT ? " (loan paid off)" : ""}</td><td>${usd(a.nw)}</td><td>${usd(b.nw)}</td><td>${usd(b.nw - a.nw)}</td></tr>`); });
+  $("tblAT").innerHTML = head + rows.join("") + `</tbody>`;
+}
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
 setInputs(); render();
 }
